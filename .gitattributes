@@ -1,3 +1,5 @@
+* text=auto eol=lf
+
 web/src/lib/api/*.gen.ts linguist-generated=true
 web/src/lib/api/index.ts linguist-generated=true
 web/src/lib/api/client/index.ts linguist-generated=true
