@@ -134,6 +134,15 @@ export function validate(cfg: ConfigResponseBody): ValidationResult {
 		result.issues.push({ section: 'weather', message: `Weather: ${lonErr}` });
 	}
 
+	// Open-Meteo has no default location, so an unset pair would silently leave
+	// weather off; the Go backend disables the provider in that case too.
+	if (cfg.weather.provider === 'openmeteo' && cfg.weather.lat === 0 && cfg.weather.lon === 0) {
+		const message = 'Coordinates are required for Open-Meteo.';
+		result.weather.lat ??= message;
+		result.weather.lon ??= message;
+		result.issues.push({ section: 'weather', message: `Weather: ${message}` });
+	}
+
 	validateMqtt(cfg, result);
 
 	const sensors = validateSensors(cfg.sensors);

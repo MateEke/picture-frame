@@ -353,6 +353,7 @@
 								bind:weather={draft.weather}
 								savedWeather={savedConfig.weather}
 								units={meta?.units ?? null}
+								weatherProviders={meta?.weather_providers ?? null}
 								errors={validation.weather}
 							/>
 						</div>
