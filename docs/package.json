@@ -13,7 +13,7 @@
 		"@astrojs/markdown-remark": "^7.3.10",
 		"@astrojs/starlight": "^0.43.1",
 		"@fontsource-variable/fraunces": "^5.3.0",
-		"@iconify-json/lucide": "^1.2.156",
+		"@iconify-json/lucide": "^1.2.159",
 		"astro": "^7.4.13",
 		"astro-icon": "^1.2.0",
 		"rehype-external-links": "^3.0.0",
