@@ -133,9 +133,14 @@ mutation: embed-seed ## Run mutation testing (full; frontend + Go)
 	@echo "==> Go mutation testing (internal/, hardware adapters excluded)..."
 	go tool gremlins unleash $(GREMLINS_FLAGS) ./internal
 
+# gremlins treats an empty --diff as "everything changed", so skip it when internal/ is untouched.
 mutation-diff: embed-seed ## Mutation testing scoped to changes vs BASE_REF (used by CI)
 	cd $(UI_DIR) && npm run test:mutation:ci
-	go tool gremlins unleash --diff $(BASE_REF) $(GREMLINS_FLAGS) ./internal
+	@if git diff --quiet --merge-base $(BASE_REF) -- internal; then \
+		echo "==> No changes under internal/, skipping Go mutation testing."; \
+	else \
+		go tool gremlins unleash --diff $(BASE_REF) $(GREMLINS_FLAGS) ./internal; \
+	fi
 
 # CI downloads the prebuilt binary (`go run` would compile it from scratch, ~2min) and
 # reads the version below, so this is the only place the pin lives. v2.5.x dropped npm
