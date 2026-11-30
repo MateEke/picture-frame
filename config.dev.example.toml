@@ -37,6 +37,7 @@ value = 1.0
 # Weather
 
 [weather]
+# provider     = "openmeteo"  # "" (default) = OpenWeatherMap when api_key is set
 api_key        = ""
 lat            = 47.3567
 lon            = 19.4485

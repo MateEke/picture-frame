@@ -191,9 +191,14 @@ backend = "fs"
 # kind  = "motion"
 # value = 1.0
 
-# Weather (OpenWeatherMap)
+# Weather. The default source is OpenWeatherMap, which needs an API key.
+#
+# provider = "openmeteo" switches to Open-Meteo instead: no API key, but lat and
+# lon are mandatory. Leaving provider empty keeps the existing behaviour
+# (OpenWeatherMap when api_key is set), so an upgrade never changes the source.
 
 [weather]
+provider       = ""       # "" = OpenWeatherMap when api_key is set; "openmeteo" = keyless
 api_key        = ""       # OWM API key, leave empty to disable weather
 lat            = 0.0
 lon            = 0.0
