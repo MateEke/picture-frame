@@ -62,6 +62,9 @@ type ConfigMetaBody struct {
 	SensorTypes  []string `json:"sensor_types"`
 	AddressTypes []string `json:"address_types"`
 	LogLevels    []string `json:"log_levels"`
+	// WeatherProviders lists the explicitly selectable sources; the UI prepends
+	// an "Auto" option whose value is the empty (legacy) provider.
+	WeatherProviders []string `json:"weather_providers"`
 }
 
 // DisplayDTO maps config.DisplayConfig.
@@ -127,7 +130,10 @@ type ImmichLibraryDTO struct {
 }
 
 // WeatherDTO maps config.WeatherConfig with the API key as write-only.
+// Provider deliberately carries no enum tag: huma's enum rejects the empty
+// string, which is the legacy value every existing config holds.
 type WeatherDTO struct {
+	Provider      string  `json:"provider" doc:"Weather source: openmeteo. Empty keeps the existing behaviour, which is OpenWeatherMap when an API key is set."`
 	APIKey        string  `json:"api_key,omitempty" doc:"Write-only; leave blank to keep current"`
 	APIKeySet     bool    `json:"api_key_set" doc:"true if an API key is stored; set false on PUT to clear"`
 	Lat           float64 `json:"lat"`
@@ -223,6 +229,7 @@ func toDTO(cfg config.Config) ConfigDTO {
 		},
 		Sensors: sensors,
 		Weather: WeatherDTO{
+			Provider:      cfg.Weather.Provider,
 			APIKeySet:     cfg.Weather.APIKey != "",
 			Lat:           cfg.Weather.Lat,
 			Lon:           cfg.Weather.Lon,
@@ -426,6 +433,7 @@ func sensorFromDTO(dto SensorDTO, prev config.SensorConfig, field string) (confi
 }
 
 func applyWeatherDTO(dst *config.WeatherConfig, dto WeatherDTO) error {
+	dst.Provider = dto.Provider
 	dst.APIKey = applySecret(dst.APIKey, dto.APIKey, dto.APIKeySet)
 	dst.Lat = dto.Lat
 	dst.Lon = dto.Lon

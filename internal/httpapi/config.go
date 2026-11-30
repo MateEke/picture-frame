@@ -120,6 +120,8 @@ func (s *server) registerConfigRoutes(api huma.API) {
 			SensorTypes:  []string{"ble", "mqtt-subscriber", "mock"},
 			AddressTypes: []string{"random", "public"},
 			LogLevels:    []string{"debug", "info", "warn", "error"},
+			// Empty (legacy auto) is implicit: the UI adds that option itself.
+			WeatherProviders: []string{config.WeatherProviderOpenMeteo},
 		}}, nil
 	})
 
