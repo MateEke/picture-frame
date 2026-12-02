@@ -47,6 +47,7 @@ const sampleConfig = {
 	},
 	sensors: null,
 	weather: {
+		provider: '',
 		api_key_set: false,
 		lat: 0,
 		lon: 0,

@@ -310,6 +310,22 @@ test.describe('settings', () => {
 		}
 	});
 
+	test('switching to Open-Meteo hides the API key and saves', async ({ settings }) => {
+		await settings.openSection('weather');
+		await settings.weatherProvider.selectOption('openmeteo');
+
+		// Open-Meteo needs no key, so the field goes away and the CC BY credit shows.
+		await expect(settings.weatherApiKey).toHaveCount(0);
+		await expect(settings.weatherAttribution).toContainText('Open-Meteo.com');
+
+		await settings.save.click();
+		await expect(settings.saveBar).toBeHidden();
+		await expect(settings.restartDialog).toBeVisible(); // provider isn't live-applied
+		await settings.restartCancel.click();
+
+		await expect(settings.weatherProvider).toHaveValue('openmeteo');
+	});
+
 	test.describe('sensor dialog', () => {
 		test.beforeEach(async ({ settings }) => {
 			await settings.openSection('sensors');

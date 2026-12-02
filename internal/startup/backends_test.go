@@ -109,3 +109,53 @@ func TestNewRotatorVcgencmdNil(t *testing.T) {
 		t.Error("vcgencmd: expected nil rotator")
 	}
 }
+
+func TestWeatherEnabledByProvider(t *testing.T) {
+	tests := []struct {
+		name       string
+		weather    config.WeatherConfig
+		production bool
+		want       bool
+	}{
+		{"openmeteo with location", config.WeatherConfig{Provider: config.WeatherProviderOpenMeteo, Lat: 47.5}, true, true},
+		{"openmeteo with lon only", config.WeatherConfig{Provider: config.WeatherProviderOpenMeteo, Lon: 19.0}, false, true},
+		{"openmeteo without location", config.WeatherConfig{Provider: config.WeatherProviderOpenMeteo}, false, false},
+		{"openmeteo ignores an api key", config.WeatherConfig{Provider: config.WeatherProviderOpenMeteo, APIKey: "k"}, true, false},
+		{"unknown provider disables", config.WeatherConfig{Provider: "bogus", APIKey: "k"}, false, false},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := startup.WeatherEnabled(&config.Config{Weather: tc.weather}, tc.production); got != tc.want {
+				t.Errorf("got %v, want %v", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestBuildWeatherFetcherByProvider(t *testing.T) {
+	tests := []struct {
+		name       string
+		weather    config.WeatherConfig
+		production bool
+		wantNil    bool
+		wantOpen   bool // true = *weatheradapter.OpenMeteo
+	}{
+		{"openmeteo with location", config.WeatherConfig{Provider: config.WeatherProviderOpenMeteo, Lat: 47.5, Lon: 19.0}, true, false, true},
+		{"openmeteo without location", config.WeatherConfig{Provider: config.WeatherProviderOpenMeteo}, false, true, false},
+		{"unknown provider", config.WeatherConfig{Provider: "bogus", Lat: 47.5}, false, true, false},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			got := startup.BuildWeatherFetcher(testutil.NopLogger(), &config.Config{Weather: tc.weather}, tc.production)
+			if (got == nil) != tc.wantNil {
+				t.Fatalf("got nil = %v, want nil = %v", got == nil, tc.wantNil)
+			}
+			if tc.wantNil {
+				return
+			}
+			if _, isOpen := got.(*weatheradapter.OpenMeteo); isOpen != tc.wantOpen {
+				t.Errorf("Open-Meteo client = %v, want %v (got %T)", isOpen, tc.wantOpen, got)
+			}
+		})
+	}
+}

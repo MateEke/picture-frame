@@ -221,6 +221,15 @@
               "array",
               "null"
             ]
+          },
+          "weather_providers": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
           }
         },
         "required": [
@@ -230,7 +239,8 @@
           "backends",
           "sensor_types",
           "address_types",
-          "log_levels"
+          "log_levels",
+          "weather_providers"
         ],
         "type": "object"
       },
@@ -1445,6 +1455,10 @@
           "poll_interval": {
             "type": "string"
           },
+          "provider": {
+            "description": "Weather source: openmeteo. Empty keeps the existing behaviour, which is OpenWeatherMap when an API key is set.",
+            "type": "string"
+          },
           "retry_interval": {
             "type": "string"
           },
@@ -1458,6 +1472,7 @@
           }
         },
         "required": [
+          "provider",
           "api_key_set",
           "lat",
           "lon",

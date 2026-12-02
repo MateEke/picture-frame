@@ -431,6 +431,40 @@ func TestApplyDTOClearsWeatherAPIKey(t *testing.T) {
 	}
 }
 
+func TestApplyDTOKeepsEmptyWeatherProvider(t *testing.T) {
+	// An older config has no provider at all; saving the settings page must not
+	// invent one, or an upgrade would silently switch data sources.
+	current := fullTestConfig()
+	dto := toDTO(current)
+	if dto.Weather.Provider != "" {
+		t.Fatalf("toDTO provider = %q, want empty", dto.Weather.Provider)
+	}
+
+	out, err := applyDTO(dto, current)
+	if err != nil {
+		t.Fatalf("applyDTO: %v", err)
+	}
+	if out.Weather.Provider != "" {
+		t.Errorf("provider: got %q, want empty", out.Weather.Provider)
+	}
+}
+
+func TestApplyDTOWeatherProviderRoundTrip(t *testing.T) {
+	current := fullTestConfig()
+	dto := toDTO(current)
+	dto.Weather.Provider = config.WeatherProviderOpenMeteo
+	dto.Weather.Lat = 47.5
+	dto.Weather.Lon = 19.05
+
+	out, err := applyDTO(dto, current)
+	if err != nil {
+		t.Fatalf("applyDTO: %v", err)
+	}
+	if out.Weather.Provider != config.WeatherProviderOpenMeteo {
+		t.Errorf("provider: got %q, want %q", out.Weather.Provider, config.WeatherProviderOpenMeteo)
+	}
+}
+
 func TestApplyDTOClearsMqttPassword(t *testing.T) {
 	current := fullTestConfig() // has Password = "mqttpass"
 	dto := toDTO(current)
