@@ -11,17 +11,17 @@
 	},
 	"dependencies": {
 		"@astrojs/markdown-remark": "^7.3.10",
-		"@astrojs/starlight": "^0.43.1",
+		"@astrojs/starlight": "^0.43.2",
 		"@fontsource-variable/fraunces": "^5.3.0",
-		"@iconify-json/lucide": "^1.2.159",
-		"astro": "^7.4.13",
+		"@iconify-json/lucide": "^1.2.163",
+		"astro": "^7.4.14",
 		"astro-icon": "^1.2.0",
 		"rehype-external-links": "^3.0.0",
-		"sharp": "^0.35.5"
+		"sharp": "^0.35.6"
 	},
 	"devDependencies": {
 		"prettier": "^3.10.1",
 		"prettier-plugin-astro": "^1.1.2",
-		"starlight-links-validator": "^0.27.0"
+		"starlight-links-validator": "^0.27.1"
 	}
 }
