@@ -4,7 +4,7 @@ go 1.27.4
 
 require (
 	aead.dev/minisign v0.3.0
-	github.com/coreos/go-systemd/v22 v22.7.0
+	github.com/coreos/go-systemd/v22 v22.8.0
 	github.com/danielgtaylor/huma/v2 v2.41.0
 	github.com/eclipse/paho.mqtt.golang v1.5.2
 	github.com/go-chi/chi/v5 v5.5.0
