@@ -227,8 +227,15 @@ func validateBrokerURL(broker string) error {
 func (w WeatherConfig) validate() error {
 	switch w.Units {
 	case "", "standard", "metric", "imperial":
-		return nil
 	default:
 		return fmt.Errorf("invalid units %q (valid: standard, metric, imperial)", w.Units)
+	}
+	// An empty provider is the existing behaviour and must stay valid, so old
+	// files keep loading and saving unchanged.
+	switch w.Provider {
+	case "", WeatherProviderOpenMeteo:
+		return nil
+	default:
+		return fmt.Errorf("invalid provider %q (valid: openmeteo)", w.Provider)
 	}
 }

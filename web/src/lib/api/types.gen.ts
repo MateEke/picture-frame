@@ -81,6 +81,7 @@ export type ConfigMetaBody = {
     log_levels: Array<string> | null;
     sensor_types: Array<string> | null;
     units: Array<string> | null;
+    weather_providers: Array<string> | null;
 };
 
 export type ConfigResponseBody = {
@@ -629,6 +630,10 @@ export type WeatherDto = {
     lat: number;
     lon: number;
     poll_interval: string;
+    /**
+     * Weather source: openmeteo. Empty keeps the existing behaviour, which is OpenWeatherMap when an API key is set.
+     */
+    provider: string;
     retry_interval: string;
     units: 'standard' | 'metric' | 'imperial';
 };
@@ -739,6 +744,7 @@ export type ConfigMetaBodyWritable = {
     log_levels: Array<string> | null;
     sensor_types: Array<string> | null;
     units: Array<string> | null;
+    weather_providers: Array<string> | null;
 };
 
 export type ConfigResponseBodyWritable = {

@@ -293,6 +293,52 @@ func TestSensorRolesEmpty(t *testing.T) {
 	}
 }
 
+func TestValidateWeatherProvider(t *testing.T) {
+	cases := []struct {
+		name     string
+		provider string
+		wantErr  bool
+	}{
+		{"empty keeps the existing behaviour", "", false},
+		{"openmeteo without a key", "openmeteo", false},
+		{"openweathermap is not a provider name", "openweathermap", true},
+		{"unknown", "qweather", true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			cfg := &config.Config{Weather: config.WeatherConfig{Provider: tc.provider, Units: "metric"}}
+			err := cfg.Validate()
+			if tc.wantErr && err == nil {
+				t.Fatal("expected error, got nil")
+			}
+			if !tc.wantErr && err != nil {
+				t.Fatalf("unexpected error: %v", err)
+			}
+		})
+	}
+}
+
+// Rollback contract: the previous release has no provider field, so it reads
+// our config only because unknown keys are ignored. This pins that tolerance
+// in the other direction, with keys this version doesn't know.
+func TestLoadIgnoresUnknownKeys(t *testing.T) {
+	dir := t.TempDir()
+	userPath := write(t, dir, "config.toml", `
+some_future_key = "value"
+
+[weather]
+unknown_weather_key = 1
+lat = 47.5
+`)
+	cfg, err := config.Load(userPath, filepath.Join(dir, "overrides.toml"))
+	if err != nil {
+		t.Fatalf("unknown keys must be tolerated so a rollback can load the file: %v", err)
+	}
+	if cfg.Weather.Lat != 47.5 {
+		t.Errorf("lat: got %v, want 47.5", cfg.Weather.Lat)
+	}
+}
+
 func TestValidateWeatherUnits(t *testing.T) {
 	cases := []struct {
 		name    string

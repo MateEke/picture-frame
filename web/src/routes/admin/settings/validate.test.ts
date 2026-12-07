@@ -111,6 +111,24 @@ describe('settings validate', () => {
 			expect(validate(cfg).weather.lon).toBeUndefined();
 		});
 
+		it('requires coordinates when Open-Meteo is selected', () => {
+			const cfg = createEmptyConfig();
+			cfg.weather.provider = 'openmeteo';
+			const r = validate(cfg);
+			expect(r.weather.lat).toMatch(/required for Open-Meteo/i);
+			expect(r.weather.lon).toMatch(/required for Open-Meteo/i);
+		});
+
+		it('accepts Open-Meteo once coordinates are set', () => {
+			const cfg = createEmptyConfig();
+			cfg.weather.provider = 'openmeteo';
+			cfg.weather.lat = 47.5;
+			cfg.weather.lon = 19.05;
+			const r = validate(cfg);
+			expect(r.weather.lat).toBeUndefined();
+			expect(r.weather.lon).toBeUndefined();
+		});
+
 		it('rejects values just past the bounds', () => {
 			const cfg = createEmptyConfig();
 			cfg.weather.lat = 90.0001;

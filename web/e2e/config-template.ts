@@ -16,6 +16,8 @@ export type ConfigOptions = {
 	minimalOverlay?: boolean;
 	/** Slideshow dwell; defaults to the fast 2s the other specs rely on. */
 	slideshowInterval?: string;
+	/** Weather provider; omitted keeps the legacy auto path. */
+	weatherProvider?: string;
 };
 
 // Sentinel labels the kiosk spec asserts on.
@@ -96,7 +98,7 @@ value = 5.0
 delta = 0.0
 
 [weather]
-api_key        = ""
+${opts.weatherProvider ? `provider       = "${opts.weatherProvider}"\n` : ''}api_key        = ""
 lat            = 47.3567
 lon            = 19.4485
 poll_interval  = "10m"

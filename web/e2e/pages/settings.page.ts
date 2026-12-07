@@ -17,6 +17,8 @@ export class SettingsPage {
 	readonly rotationHint: Locator;
 	readonly weatherLat: Locator;
 	readonly weatherApiKey: Locator;
+	readonly weatherProvider: Locator;
+	readonly weatherAttribution: Locator;
 	readonly sensorAdd: Locator;
 	readonly dialogId: Locator;
 	readonly dialogRole: Locator;
@@ -72,6 +74,8 @@ export class SettingsPage {
 		this.rotationHint = page.getByTestId('setting-rotation-hint');
 		this.weatherLat = page.getByTestId('setting-weather-lat');
 		this.weatherApiKey = page.getByTestId('setting-weather-api-key');
+		this.weatherProvider = page.getByTestId('setting-weather-provider');
+		this.weatherAttribution = page.getByTestId('setting-weather-attribution');
 		this.sensorAdd = page.getByTestId('sensor-add');
 		this.dialogId = page.getByTestId('sensor-dialog-id');
 		this.dialogRole = page.getByTestId('sensor-dialog-role');

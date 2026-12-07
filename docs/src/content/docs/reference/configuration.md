@@ -158,6 +158,7 @@ See [Weather](/manual/weather/).
 
 | Key              | Type     | Default  | Description                                                                     |
 | ---------------- | -------- | -------- | ------------------------------------------------------------------------------- |
+| `provider`       | string   | (empty)  | `openmeteo` uses Open-Meteo (no key, requires `lat`/`lon`). Empty keeps OpenWeatherMap when `api_key` is set. |
 | `api_key`        | string   | (empty)  | OpenWeatherMap API key. Empty disables weather.                                 |
 | `lat`            | float    | `0.0`    | Latitude in decimal degrees.                                                    |
 | `lon`            | float    | `0.0`    | Longitude in decimal degrees.                                                   |

@@ -136,6 +136,7 @@ describe('settings utils', () => {
 				},
 				sensors: [],
 				weather: {
+					provider: '',
 					api_key: '',
 					api_key_set: false,
 					lat: 0,
@@ -185,7 +186,8 @@ describe('settings utils', () => {
 				backends: [],
 				sensor_types: [],
 				address_types: [],
-				log_levels: []
+				log_levels: [],
+				weather_providers: []
 			});
 		});
 	});

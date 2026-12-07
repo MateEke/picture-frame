@@ -199,7 +199,14 @@ type CharacteristicConfig struct {
 	Decoder string `toml:"decoder"` // decoder registry name
 }
 
+// WeatherProviderOpenMeteo is the keyless source. An empty Provider is not a
+// provider name: it means "unchanged" (OpenWeatherMap when an API key is set,
+// the dev mock when a location is set, otherwise off), which keeps upgrades
+// silent for every existing install.
+const WeatherProviderOpenMeteo = "openmeteo"
+
 type WeatherConfig struct {
+	Provider     string   `toml:"provider"`
 	APIKey       string   `toml:"api_key"`
 	Lat          float64  `toml:"lat"`
 	Lon          float64  `toml:"lon"`
@@ -207,6 +214,12 @@ type WeatherConfig struct {
 	// First retry delay after a failed poll; doubles up to PollInterval (0 = none).
 	RetryInterval Duration `toml:"retry_interval"`
 	Units         string   `toml:"units"` // "standard" | "metric" | "imperial"; default "metric"
+}
+
+// HasLocation reports whether coordinates are configured. Open-Meteo has no
+// notion of a default location, so it needs both.
+func (w WeatherConfig) HasLocation() bool {
+	return w.Lat != 0 || w.Lon != 0
 }
 
 // Duration is a time.Duration that marshals to/from a TOML string (e.g. "20m").
