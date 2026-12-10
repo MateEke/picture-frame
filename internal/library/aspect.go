@@ -16,7 +16,7 @@ import (
 	"sync"
 )
 
-// The leading dot keeps this out of the fs loader, syncedNameRe, and cleanTmp.
+// The leading dot keeps this out of the fs loader and syncedNameRe.
 const aspectIndexName = ".aspect-index.json"
 
 type meta struct {
@@ -139,7 +139,7 @@ func ImageDimensions(root *os.Root, name string) (w, h int) {
 	return cfg.Width, cfg.Height
 }
 
-// Flush writes the index atomically (tmp + rename) through the images root.
+// Flush writes the index durably through the images root.
 func (s *AspectStore) Flush() error {
 	s.mu.Lock()
 	data, err := json.Marshal(s.byName)
@@ -148,5 +148,5 @@ func (s *AspectStore) Flush() error {
 		return fmt.Errorf("library: marshal aspect index: %w", err)
 	}
 
-	return writeFileAtomic(s.root, aspectIndexName, &s.flushMu, data)
+	return writeLocked(s.root, aspectIndexName, &s.flushMu, data)
 }
