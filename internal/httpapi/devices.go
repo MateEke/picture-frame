@@ -7,9 +7,10 @@ import (
 	"path/filepath"
 	"regexp"
 	"sort"
-	"strings"
 
 	"github.com/danielgtaylor/huma/v2"
+
+	"github.com/MateEke/picture-frame/internal/display"
 )
 
 // hciAdapterRe matches a controller node ("hci0") but not a connection node
@@ -21,7 +22,8 @@ var hciAdapterRe = regexp.MustCompile(`^hci[0-9]+$`)
 // the UI seeds an allow-custom combobox so a configured-but-absent device is kept.
 type SystemDevicesBody struct {
 	BluetoothAdapters []string `json:"bluetooth_adapters" doc:"HCI device IDs, e.g. hci0"`
-	DisplayOutputs    []string `json:"display_outputs" doc:"Connected display connectors, e.g. HDMI-A-1"`
+	DisplayOutputs    []string `json:"display_outputs" doc:"Connectors with a display attached, e.g. HDMI-A-1"`
+	ActiveOutput      string   `json:"active_output" doc:"Connector the display backend drives, after auto-detect. Empty on vcgencmd"`
 	RotationSupported bool     `json:"rotation_supported" doc:"true when the display backend can rotate and wlr-randr is installed"`
 }
 
@@ -38,6 +40,7 @@ func (s *server) registerDeviceRoutes(api huma.API) {
 	}, func(_ context.Context, _ *struct{}) (*getSystemDevicesOutput, error) {
 		body := enumerateDevices(s.sysfsBase)
 		body.RotationSupported = s.rotator != nil && s.rotator.Supported()
+		body.ActiveOutput = s.activeOutput
 		return &getSystemDevicesOutput{Body: body}, nil
 	})
 }
@@ -67,25 +70,9 @@ func bluetoothAdapters(base string) []string {
 	return sortedKeys(set)
 }
 
-// displayOutputs lists DRM connectors with a display attached, under <base>/drm.
-// A connector dir (card<N>-<connector>) exists per port whether or not anything
-// is plugged in; its "status" file ("connected"/"disconnected") is the filter, so
-// only "connected" ones are returned.
+// displayOutputs lists connectors with a display attached, under <base>/drm.
 func displayOutputs(base string) []string {
-	set := map[string]bool{}
-	matches, _ := filepath.Glob(filepath.Join(base, "drm", "card*-*"))
-	for _, m := range matches {
-		_, connector, _ := strings.Cut(filepath.Base(m), "-")
-		if connector == "" {
-			continue
-		}
-		status, err := os.ReadFile(filepath.Join(m, "status"))
-		if err != nil || strings.TrimSpace(string(status)) != "connected" {
-			continue
-		}
-		set[connector] = true
-	}
-	return sortedKeys(set)
+	return display.AttachedOutputs(display.ReadConnectors(os.DirFS(filepath.Join(base, "drm"))))
 }
 
 func sortedKeys(set map[string]bool) []string {

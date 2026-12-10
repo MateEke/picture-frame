@@ -126,8 +126,10 @@ covers why the two differ.
 
 ## Screen output
 
-**Wayland output** is the display connector the wlopm backend targets, such as `HDMI-A-1`. Pick
-a connected display from the list or type the name.
+**Wayland output** is the display connector the wlopm backend targets, such as `HDMI-A-1` or
+`DSI-1`. **Auto** picks an attached screen, HDMI first, and shows which one it chose. Pick a
+display from the list or type the name. The frame switches every other output off, so the
+slideshow can't end up on a screen you aren't looking at.
 
 :::note[Restart required]
 A change to the screen output takes effect after the frame restarts.

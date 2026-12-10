@@ -16,23 +16,31 @@ import (
 )
 
 // fakeSysfs builds a sysfs-like tree under a temp dir and returns its base.
-// Directory names mirror /sys/class entries the enumerator globs; DRM connectors
-// carry a "status" file so the "connected"-only filter can be exercised.
+// DRM connectors carry "status" and "edid" files so the attached-only filter can be exercised.
 func fakeSysfs(t *testing.T) string {
 	t.Helper()
 	base := t.TempDir()
-	// connector dir -> status file contents ("" means no status file written).
-	connectors := map[string]string{
-		"card0-HDMI-A-1": "connected\n",
-		"card0-eDP-1":    "connected\n",
-		"card1-DP-1":     "disconnected\n", // plugged-in port absent: excluded
-		"card1-HDMI-A-1": "connected\n",    // same connector, second card: deduped
-		"card1-VGA-1":    "",               // no status file: excluded
-		"card2-":         "connected\n",    // empty connector name: skipped
+	// connector dir -> status file contents ("" means no status file written) and edid.
+	connectors := map[string]struct {
+		status string
+		edid   bool
+	}{
+		"card0-HDMI-A-1": {"connected\n", true},
+		"card0-eDP-1":    {"connected\n", false}, // a panel needs no EDID
+		"card0-HDMI-A-2": {"connected\n", false}, // forced on, nothing attached: excluded
+		"card1-DP-1":     {"disconnected\n", false},
+		"card1-HDMI-A-1": {"connected\n", true},  // same connector, second card: deduped
+		"card1-VGA-1":    {"", false},            // no status file: excluded
+		"card2-":         {"connected\n", false}, // empty connector name: skipped
 	}
 	mkdir := func(rel string) {
 		if err := os.MkdirAll(filepath.Join(base, rel), 0o755); err != nil {
 			t.Fatalf("mkdir %s: %v", rel, err)
+		}
+	}
+	write := func(rel string, data []byte) {
+		if err := os.WriteFile(filepath.Join(base, rel), data, 0o600); err != nil {
+			t.Fatalf("write %s: %v", rel, err)
 		}
 	}
 	mkdir("bluetooth/hci0")
@@ -40,13 +48,13 @@ func fakeSysfs(t *testing.T) string {
 	mkdir("bluetooth/hci1:71") // live connection node, not a controller: excluded
 	mkdir("drm/card0")         // no connector suffix: not matched by card*-*
 	mkdir("drm/renderD128")    // unrelated node
-	for dir, status := range connectors {
+	for dir, c := range connectors {
 		mkdir(filepath.Join("drm", dir))
-		if status != "" {
-			path := filepath.Join(base, "drm", dir, "status")
-			if err := os.WriteFile(path, []byte(status), 0o600); err != nil {
-				t.Fatalf("write %s: %v", path, err)
-			}
+		if c.status != "" {
+			write(filepath.Join("drm", dir, "status"), []byte(c.status))
+		}
+		if c.edid {
+			write(filepath.Join("drm", dir, "edid"), []byte{0x00, 0xff})
 		}
 	}
 	return base
@@ -54,11 +62,12 @@ func fakeSysfs(t *testing.T) string {
 
 func TestEnumerateDevicesViaRoute(t *testing.T) {
 	srv := httpapi.NewServer(httpapi.Config{
-		Log:         testutil.NopLogger(),
-		Screen:      &mockScreen{},
-		Bus:         state.NewBus(),
-		KioskBeater: &fakeBeater{},
-		SysfsBase:   fakeSysfs(t),
+		Log:          testutil.NopLogger(),
+		Screen:       &mockScreen{},
+		Bus:          state.NewBus(),
+		KioskBeater:  &fakeBeater{},
+		SysfsBase:    fakeSysfs(t),
+		ActiveOutput: "HDMI-A-1",
 	})
 
 	rec := httptest.NewRecorder()
@@ -75,11 +84,13 @@ func TestEnumerateDevicesViaRoute(t *testing.T) {
 	if !reflect.DeepEqual(body.BluetoothAdapters, wantBT) {
 		t.Errorf("bluetooth_adapters: got %v, want %v", body.BluetoothAdapters, wantBT)
 	}
-	// Only connected connectors, sorted (ASCII: uppercase before lowercase) and
-	// deduped across cards; DP-1 (disconnected) and VGA-1 (no status) are excluded.
+	// Attached only, deduped across cards, ASCII-sorted (uppercase first).
 	wantOut := []string{"HDMI-A-1", "eDP-1"}
 	if !reflect.DeepEqual(body.DisplayOutputs, wantOut) {
 		t.Errorf("display_outputs: got %v, want %v", body.DisplayOutputs, wantOut)
+	}
+	if body.ActiveOutput != "HDMI-A-1" {
+		t.Errorf("active_output: got %q, want HDMI-A-1", body.ActiveOutput)
 	}
 }
 

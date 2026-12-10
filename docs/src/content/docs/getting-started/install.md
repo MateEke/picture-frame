@@ -43,8 +43,7 @@ default, so you can press Enter through all of them.
 3. **Automatic OS security updates.** On by default. It enables Debian's security updates only,
    and never reboots on its own.
 
-When it finishes, it offers to reboot. The display boot settings it changes only apply after a
-reboot:
+When it finishes, it offers to reboot. It changes display boot settings, which need a reboot:
 
 ```sh
 sudo reboot

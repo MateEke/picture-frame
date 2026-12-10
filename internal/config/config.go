@@ -117,8 +117,8 @@ type DisplayConfig struct {
 	BlankAfter Duration `toml:"blank_after"`
 	// Backend: DisplayBackendWlopm (default) or DisplayBackendVcgencmd.
 	Backend string `toml:"backend"`
-	// Output is the wlopm connector, e.g. "HDMI-A-1" (run `wlopm` to list);
-	// required for wlopm, ignored by vcgencmd.
+	// Output is the connector to drive, e.g. "HDMI-A-1" or "DSI-1". Empty
+	// auto-detects it (see display.ResolveOutput). Ignored by vcgencmd.
 	Output string `toml:"output"`
 	// Rotation is the counter-clockwise screen rotation in degrees
 	// (0/90/180/270, wlr-randr transform semantics); wlopm only.
@@ -233,7 +233,6 @@ func defaults() Config {
 		Display: DisplayConfig{
 			BlankAfter: Duration{20 * time.Minute},
 			Backend:    DisplayBackendWlopm,
-			Output:     "HDMI-A-1",
 			Locale:     "en-US",
 		},
 		Slideshow: SlideshowConfig{

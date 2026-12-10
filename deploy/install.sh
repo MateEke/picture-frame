@@ -442,6 +442,7 @@ install_labwc() {
 }
 
 # HDMI needs an EDID to count: one forced on by an earlier pin reports "connected" with nothing attached.
+# sysfs stats edid as 0 bytes, so read it. Keep in sync with display.ResolveOutput.
 detect_display_connector() {
     if [ -n "$DISPLAY_OUTPUT" ]; then DISPLAY_CONN="$DISPLAY_OUTPUT"; return; fi
     local dir name hdmi="" panel=""
@@ -450,7 +451,8 @@ detect_display_connector() {
         name="${dir##*/}"
         name="${name#card*-}"
         case "$name" in
-            HDMI-A-*) if [ -z "$hdmi" ] && [ -s "$dir/edid" ]; then hdmi="$name"; fi ;;
+            HDMI-A-*)
+                if [ -z "$hdmi" ] && [ "$(head -c 1 "$dir/edid" 2>/dev/null | wc -c)" -gt 0 ]; then hdmi="$name"; fi ;;
             Writeback-*) ;;
             *) if [ -z "$panel" ]; then panel="$name"; fi ;;
         esac
@@ -580,7 +582,7 @@ seed_config() {
     [ -f "$cfg" ] || fresh=1
 
     if [ "$DRY_RUN" -eq 1 ]; then
-        log "[dry-run] would seed $cfg (fresh=$fresh): display.backend=$DISPLAY_BACKEND display.output=$DISPLAY_CONN wifi.ap_ssid=$AP_SSID app_password=$([ "$APP_PASSWORD_SET" -eq 1 ] && echo set || echo unchanged)"
+        log "[dry-run] would seed $cfg (fresh=$fresh): display.backend=$DISPLAY_BACKEND display.output=$([ "$DISPLAY_OUTPUT_SET" -eq 1 ] && echo "$DISPLAY_CONN" || echo auto) wifi.ap_ssid=$AP_SSID app_password=$([ "$APP_PASSWORD_SET" -eq 1 ] && echo set || echo unchanged)"
         return
     fi
 
@@ -596,7 +598,8 @@ seed_config() {
     if [ "$fresh" -eq 1 ] || [ "$DISPLAY_BACKEND_SET" -eq 1 ]; then
         set_toml_key "$cfg" display backend "\"$DISPLAY_BACKEND\""
     fi
-    if [ "$fresh" -eq 1 ] || [ "$DISPLAY_OUTPUT_SET" -eq 1 ]; then
+    # Unset, the backend detects the output with the same rule each boot.
+    if [ "$DISPLAY_OUTPUT_SET" -eq 1 ]; then
         set_toml_key "$cfg" display output "\"$DISPLAY_CONN\""
     fi
     if [ "$fresh" -eq 1 ] || [ "$AP_SSID_SET" -eq 1 ]; then

@@ -34,14 +34,14 @@ func isProduction() bool {
 
 // newDisplay returns real hardware plus persisted stores in prod, a no-op mock
 // (no stores) in development.
-func newDisplay(production bool, log *slog.Logger, cfg *config.Config, screenStatePath, scheduleStatePath string) (displaypkg.Controller, displaypkg.IntentStore, displaypkg.ScheduleStore, error) {
+func newDisplay(production bool, log *slog.Logger, cfg config.DisplayConfig, screenStatePath, scheduleStatePath string) (displaypkg.Controller, displaypkg.IntentStore, displaypkg.ScheduleStore, error) {
 	if !production {
 		log.Info("using no-op display controller (development mode)")
 		m := &displaypkg.Mock{}
 		m.SetOn(true)
 		return m, nil, nil, nil
 	}
-	display, err := startup.NewDisplayController(log, cfg.Display)
+	display, err := startup.NewDisplayController(log, cfg)
 	if err != nil {
 		return nil, nil, nil, err
 	}
@@ -50,11 +50,20 @@ func newDisplay(production bool, log *slog.Logger, cfg *config.Config, screenSta
 
 // newRotator: wlr-randr in prod (nil on vcgencmd), a mock in dev;
 // ROTATION_MOCK=unsupported simulates missing wlr-randr for e2e.
-func newRotator(production bool, log *slog.Logger, cfg *config.Config) displaypkg.Rotator {
+func newRotator(production bool, log *slog.Logger, cfg config.DisplayConfig) displaypkg.Rotator {
 	if !production {
 		return displaypkg.NewMockRotator(os.Getenv("ROTATION_MOCK") != "unsupported")
 	}
-	return startup.NewRotator(log, cfg.Display)
+	return startup.NewRotator(log, cfg)
+}
+
+// waitForCompositor gives labwc a few seconds to open its socket at boot.
+func waitForCompositor(ctx context.Context, production bool) {
+	dir, name := os.Getenv("XDG_RUNTIME_DIR"), os.Getenv("WAYLAND_DISPLAY")
+	if !production || dir == "" || name == "" {
+		return
+	}
+	startup.WaitForSocket(ctx, filepath.Join(dir, name), 5*time.Second, 100*time.Millisecond)
 }
 
 // kioskTimeoutFunc returns the watchdog's on-loss action: exit (→ systemd

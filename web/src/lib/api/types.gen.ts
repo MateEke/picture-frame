@@ -139,7 +139,7 @@ export type DisplayDto = {
      */
     locale: string;
     /**
-     * Wayland connector name, e.g. "HDMI-A-1" (wlopm only)
+     * Connector to drive, e.g. "HDMI-A-1" or "DSI-1". Empty auto-detects (wlopm only)
      */
     output: string;
     /**
@@ -488,11 +488,15 @@ export type SystemDevicesBody = {
      */
     readonly $schema?: string;
     /**
+     * Connector the display backend drives, after auto-detect. Empty on vcgencmd
+     */
+    active_output: string;
+    /**
      * HCI device IDs, e.g. hci0
      */
     bluetooth_adapters: Array<string> | null;
     /**
-     * Connected display connectors, e.g. HDMI-A-1
+     * Connectors with a display attached, e.g. HDMI-A-1
      */
     display_outputs: Array<string> | null;
     /**
@@ -859,11 +863,15 @@ export type SetScreenRequestWritable = {
 
 export type SystemDevicesBodyWritable = {
     /**
+     * Connector the display backend drives, after auto-detect. Empty on vcgencmd
+     */
+    active_output: string;
+    /**
      * HCI device IDs, e.g. hci0
      */
     bluetooth_adapters: Array<string> | null;
     /**
-     * Connected display connectors, e.g. HDMI-A-1
+     * Connectors with a display attached, e.g. HDMI-A-1
      */
     display_outputs: Array<string> | null;
     /**

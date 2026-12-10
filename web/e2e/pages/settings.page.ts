@@ -14,6 +14,9 @@ export class SettingsPage {
 	readonly scheduleOffClear: Locator;
 	readonly scheduleSummary: Locator;
 	readonly rotation: Locator;
+	readonly output: Locator;
+	readonly outputList: Locator;
+	readonly outputHint: Locator;
 	readonly rotationHint: Locator;
 	readonly weatherLat: Locator;
 	readonly weatherApiKey: Locator;
@@ -69,6 +72,11 @@ export class SettingsPage {
 		this.scheduleOffClear = page.getByTestId('schedule-off-clear');
 		this.scheduleSummary = page.getByTestId('schedule-summary');
 		this.rotation = page.getByTestId('setting-rotation');
+		this.output = page.getByTestId('setting-output').getByRole('combobox');
+		this.outputList = page
+			.getByTestId('setting-output')
+			.getByRole('button', { name: 'Show devices' });
+		this.outputHint = page.getByTestId('setting-output-hint');
 		this.rotationHint = page.getByTestId('setting-rotation-hint');
 		this.weatherLat = page.getByTestId('setting-weather-lat');
 		this.weatherApiKey = page.getByTestId('setting-weather-api-key');

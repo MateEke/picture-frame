@@ -404,7 +404,7 @@
             "type": "string"
           },
           "output": {
-            "description": "Wayland connector name, e.g. \"HDMI-A-1\" (wlopm only)",
+            "description": "Connector to drive, e.g. \"HDMI-A-1\" or \"DSI-1\". Empty auto-detects (wlopm only)",
             "type": "string"
           },
           "rotation": {
@@ -1206,6 +1206,10 @@
             "readOnly": true,
             "type": "string"
           },
+          "active_output": {
+            "description": "Connector the display backend drives, after auto-detect. Empty on vcgencmd",
+            "type": "string"
+          },
           "bluetooth_adapters": {
             "description": "HCI device IDs, e.g. hci0",
             "items": {
@@ -1217,7 +1221,7 @@
             ]
           },
           "display_outputs": {
-            "description": "Connected display connectors, e.g. HDMI-A-1",
+            "description": "Connectors with a display attached, e.g. HDMI-A-1",
             "items": {
               "type": "string"
             },
@@ -1234,6 +1238,7 @@
         "required": [
           "bluetooth_adapters",
           "display_outputs",
+          "active_output",
           "rotation_supported"
         ],
         "type": "object"

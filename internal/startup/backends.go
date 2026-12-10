@@ -1,9 +1,11 @@
 package startup
 
 import (
+	"context"
 	"fmt"
 	"log/slog"
 	"os"
+	"time"
 
 	"github.com/MateEke/picture-frame/internal/config"
 	displaypkg "github.com/MateEke/picture-frame/internal/display"
@@ -28,6 +30,42 @@ func NewDisplayController(log *slog.Logger, cfg config.DisplayConfig) (displaypk
 		return displayadapter.NewVcgencmd(), nil
 	default:
 		return nil, fmt.Errorf("unknown display backend %q", cfg.Backend)
+	}
+}
+
+// ResolveDisplay returns cfg with Output resolved against the attached connectors,
+// warning when a configured output has nothing behind it. vcgencmd has no output.
+func ResolveDisplay(log *slog.Logger, cfg config.DisplayConfig, conns []displaypkg.Connector) config.DisplayConfig {
+	if cfg.Backend == config.DisplayBackendVcgencmd {
+		return cfg
+	}
+	out := displaypkg.ResolveOutput(cfg.Output, conns)
+	switch {
+	case cfg.Output == "":
+		log.Info("display: auto-detected output", "output", out)
+	case !displaypkg.IsAttached(out, conns):
+		log.Warn("display: no display attached to the configured output", "output", out, "attached", displaypkg.AttachedOutputs(conns))
+	}
+	cfg.Output = out
+	return cfg
+}
+
+// WaitForSocket polls until path exists or timeout passes, reporting whether it
+// appeared. Lets startup apply the output layout before the kiosk browser maps.
+func WaitForSocket(ctx context.Context, path string, timeout, poll time.Duration) bool {
+	ctx, cancel := context.WithTimeout(ctx, timeout)
+	defer cancel()
+	tick := time.NewTicker(poll)
+	defer tick.Stop()
+	for {
+		if _, err := os.Stat(path); err == nil {
+			return true
+		}
+		select {
+		case <-ctx.Done():
+			return false
+		case <-tick.C:
+		}
 	}
 }
 

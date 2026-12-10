@@ -20,7 +20,8 @@ blank_after = "20m"
 #   "vcgencmd":        legacy fkms (vc4-fkms-v3d), no compositor.
 # backend = "wlopm"
 #
-# Connector wlopm targets (run `wlopm` to list; ignored by vcgencmd).
+# Connector to drive, e.g. "HDMI-A-1" or "DSI-1" (run `wlopm` to list, ignored by
+# vcgencmd). Unset auto-detects it. Other outputs are switched off.
 # output = "HDMI-A-1"
 #
 # BCP-47 locale the kiosk uses to format the clock and date (e.g. "en-US",

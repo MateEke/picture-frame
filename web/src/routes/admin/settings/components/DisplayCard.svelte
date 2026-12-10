@@ -7,13 +7,22 @@
 		display = $bindable(),
 		savedDisplay,
 		outputs,
+		activeOutput,
 		rotationSupported
 	}: {
 		display: DisplayDto;
 		savedDisplay: DisplayDto;
 		outputs: string[];
+		activeOutput: string;
 		rotationSupported: boolean;
 	} = $props();
+
+	const autoLabel = $derived(
+		savedDisplay.output === '' && activeOutput ? `Auto (${activeOutput})` : 'Auto'
+	);
+	const notAttached = $derived(
+		display.output !== '' && outputs.length > 0 && !outputs.includes(display.output)
+	);
 
 	// wlr-randr transform degrees (counter-clockwise, per Wayland); labels by
 	// visible effect, confirmed on-device.
@@ -41,12 +50,19 @@
 	{#if display.backend === 'wlopm'}
 		<Field
 			label="Wayland output"
-			help="Display connector name, e.g. HDMI-A-1. Pick a connected display or type one."
+			help="Display connector, e.g. HDMI-A-1 or DSI-1. Auto picks an attached screen. Other outputs are switched off."
 			class="md:col-span-2"
 			changed={display.output !== savedDisplay.output}
 			onrevert={() => (display.output = savedDisplay.output)}
 		>
-			<DeviceCombobox bind:value={display.output} options={outputs} placeholder="HDMI-A-1" />
+			<div data-testid="setting-output">
+				<DeviceCombobox bind:value={display.output} options={outputs} {autoLabel} />
+			</div>
+			{#if notAttached}
+				<p class="text-warning-600-400 text-xs" data-testid="setting-output-hint">
+					No display is attached to {display.output}.
+				</p>
+			{/if}
 		</Field>
 		<Field
 			label="Rotation"

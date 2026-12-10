@@ -1,9 +1,17 @@
 package startup_test
 
 import (
+	"bytes"
+	"context"
+	"log/slog"
+	"os"
+	"path/filepath"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/MateEke/picture-frame/internal/config"
+	displaypkg "github.com/MateEke/picture-frame/internal/display"
 	"github.com/MateEke/picture-frame/internal/startup"
 	"github.com/MateEke/picture-frame/internal/testutil"
 	weatheradapter "github.com/MateEke/picture-frame/internal/weather/adapter"
@@ -107,5 +115,58 @@ func TestNewRotatorWlopm(t *testing.T) {
 func TestNewRotatorVcgencmdNil(t *testing.T) {
 	if r := startup.NewRotator(testutil.NopLogger(), config.DisplayConfig{Backend: config.DisplayBackendVcgencmd}); r != nil {
 		t.Error("vcgencmd: expected nil rotator")
+	}
+}
+
+func TestResolveDisplay(t *testing.T) {
+	dsi := displaypkg.Connector{Name: "DSI-1", Connected: true}
+	forcedHDMI := displaypkg.Connector{Name: "HDMI-A-1", Connected: true}
+	cases := []struct {
+		name, backend, output string
+		conns                 []displaypkg.Connector
+		wantOutput, wantLog   string
+	}{
+		{"auto picks the panel", "", "", []displaypkg.Connector{forcedHDMI, dsi}, "DSI-1", "auto-detected output"},
+		{"configured and attached", config.DisplayBackendWlopm, "DSI-1", []displaypkg.Connector{dsi}, "DSI-1", ""},
+		{"configured but phantom", "", "HDMI-A-1", []displaypkg.Connector{forcedHDMI, dsi}, "HDMI-A-1", "no display attached"},
+		{"vcgencmd untouched", config.DisplayBackendVcgencmd, "", []displaypkg.Connector{dsi}, "", ""},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			var buf bytes.Buffer
+			log := slog.New(slog.NewTextHandler(&buf, nil))
+			got := startup.ResolveDisplay(log, config.DisplayConfig{Backend: tc.backend, Output: tc.output, Rotation: 90}, tc.conns)
+			if got.Output != tc.wantOutput || got.Rotation != 90 {
+				t.Errorf("got output %q rotation %d, want %q and 90 kept", got.Output, got.Rotation, tc.wantOutput)
+			}
+			if tc.wantLog == "" && buf.Len() > 0 {
+				t.Errorf("unexpected log: %s", buf.String())
+			}
+			if !strings.Contains(buf.String(), tc.wantLog) {
+				t.Errorf("log %q missing %q", buf.String(), tc.wantLog)
+			}
+		})
+	}
+}
+
+func TestWaitForSocket(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "wayland-0")
+	go func() {
+		time.Sleep(20 * time.Millisecond)
+		_ = os.WriteFile(path, nil, 0o600)
+	}()
+	if !startup.WaitForSocket(context.Background(), path, 5*time.Second, 5*time.Millisecond) {
+		t.Error("WaitForSocket = false, want true once the socket appears")
+	}
+}
+
+func TestWaitForSocketTimesOut(t *testing.T) {
+	missing := filepath.Join(t.TempDir(), "never")
+	start := time.Now()
+	if startup.WaitForSocket(context.Background(), missing, 30*time.Millisecond, 5*time.Millisecond) {
+		t.Error("WaitForSocket = true for a missing socket")
+	}
+	if elapsed := time.Since(start); elapsed > time.Second {
+		t.Errorf("took %v, want about the 30ms timeout", elapsed)
 	}
 }
