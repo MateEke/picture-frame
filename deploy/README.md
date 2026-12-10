@@ -11,11 +11,13 @@ gotchas worth knowing when maintaining or debugging a deployment.
 
 - **`wlopm` (default, recommended).** Full KMS (`dtoverlay=vc4-kms-v3d`) via the labwc compositor,
   with screen power through `wlr-output-power-management-v1` (real DPMS that keeps the output
-  configured). The installer also pins the HDMI connector in `cmdline.txt` so a DPMS-off panel does
-  not drop the output. Units: `labwc.service`, `kiosk-browser.service` (cog as a labwc client), and
-  `kiosk-backend.service`. labwc and the browser are separate services (not `cage -- cog`), so a cog
-  crash restarts only cog while labwc holds the panel power state, and a manually-off screen does not
-  flash back on.
+  configured). The installer also pins an HDMI connector in `cmdline.txt` so a DPMS-off panel does
+  not drop the output. DSI and DPI panels have no hotplug detect, so they are not pinned. At runtime
+  the backend switches every output except `display.output` off with `wlr-randr`, so a phantom or
+  second screen can't take the kiosk. Units: `labwc.service`, `kiosk-browser.service` (cog as a
+  labwc client), and `kiosk-backend.service`. labwc and the browser are separate services
+  (not `cage -- cog`), so a cog crash restarts only cog while labwc holds the panel power state, and
+  a manually-off screen does not flash back on.
 - **`vcgencmd` (legacy fallback, `--display-backend vcgencmd`).** cog on DRM/GBM with no compositor
   (`dtoverlay=vc4-fkms-v3d` plus `gpu_mem=128`), screen power via `vcgencmd`. Lighter on RAM and CPU,
   but it showed occasional full-Pi instability in testing that the wlopm path does not, so prefer

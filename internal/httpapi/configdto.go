@@ -68,7 +68,7 @@ type ConfigMetaBody struct {
 type DisplayDTO struct {
 	BlankAfter    string         `json:"blank_after" doc:"Idle duration before screen blanks, e.g. \"20m\""`
 	Backend       string         `json:"backend" enum:"wlopm,vcgencmd"`
-	Output        string         `json:"output" doc:"Wayland connector name, e.g. \"HDMI-A-1\" (wlopm only)"`
+	Output        string         `json:"output" doc:"Connector to drive, e.g. \"HDMI-A-1\" or \"DSI-1\". Empty auto-detects (wlopm only)"`
 	Rotation      int            `json:"rotation" enum:"0,90,180,270" doc:"Counter-clockwise screen rotation in degrees (wlopm only); applied live via wlr-randr"`
 	Locale        string         `json:"locale" doc:"BCP-47 date/time locale for the kiosk clock, e.g. en-US"`
 	HideClockDate bool           `json:"hide_clock_date" doc:"Hide the clock and date block on the kiosk overlay"`

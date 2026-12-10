@@ -111,6 +111,8 @@ type Config struct {
 	// SysfsBase roots device enumeration (Bluetooth adapters, display outputs);
 	// "" defaults to /sys/class. Overridden in tests with a fake sysfs tree.
 	SysfsBase string
+	// ActiveOutput is the connector the display backend drives, after auto-detect. "" on vcgencmd.
+	ActiveOutput string
 
 	// Config editing
 	Store         *config.Store     // persisted config state; nil in tests that don't exercise config
@@ -152,6 +154,7 @@ type server struct {
 	updater       UpdaterStatus
 	wifiMgr       WiFiManager
 	sysfsBase     string
+	activeOutput  string
 	weatherActive bool
 	hostMetrics   HostMetricsReader
 	power         PowerController
@@ -198,6 +201,7 @@ func NewServer(cfg Config) http.Handler {
 		updater:       cfg.Updater,
 		wifiMgr:       cfg.WiFi,
 		sysfsBase:     sysfsBase,
+		activeOutput:  cfg.ActiveOutput,
 		weatherActive: cfg.WeatherActive,
 		hostMetrics:   cfg.HostMetrics,
 		power:         cfg.Power,

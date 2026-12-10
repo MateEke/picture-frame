@@ -33,7 +33,7 @@ UNATTENDED_UPGRADES_SET=0
 ARCH=""
 WLAN_IFACE=""
 HOSTNAME=""
-HDMI_CONN=""
+DISPLAY_CONN=""
 SRC_DIR=""
 APT_UPDATED=0
 RELEASE_TAG=""
@@ -153,7 +153,7 @@ Flags:
                               vcgencmd is a legacy fallback: lighter on RAM/CPU
                               (no compositor) but showed instability in testing
                               that labwc/wlopm does not.
-  --display-output <name>     Override detected HDMI connector (e.g. HDMI-A-2).
+  --display-output <name>     Override the detected connector (e.g. HDMI-A-2, DSI-1).
   --ssid <name>               Enable the WiFi-recovery AP with this SSID.
   --ap-password <pw>          AP password (optional; open AP if omitted).
   --no-ap                     Do not configure the AP fallback.
@@ -441,27 +441,32 @@ install_labwc() {
     fi
 }
 
-detect_hdmi_connector() {
-    if [ -n "$DISPLAY_OUTPUT" ]; then HDMI_CONN="$DISPLAY_OUTPUT"; return; fi
-    HDMI_CONN=""
-    local st
-    for st in /sys/class/drm/card*-HDMI-A-*/status; do
-        [ -e "$st" ] || continue
-        if [ "$(cat "$st")" = "connected" ]; then
-            HDMI_CONN="$(basename "$(dirname "$st")")"
-            HDMI_CONN="${HDMI_CONN#card*-}"
-            break
-        fi
+# HDMI needs an EDID to count: one forced on by an earlier pin reports "connected" with nothing attached.
+# sysfs stats edid as 0 bytes, so read it. Keep in sync with display.ResolveOutput.
+detect_display_connector() {
+    if [ -n "$DISPLAY_OUTPUT" ]; then DISPLAY_CONN="$DISPLAY_OUTPUT"; return; fi
+    local dir name hdmi="" panel=""
+    for dir in /sys/class/drm/card*-*; do
+        [ "$(cat "$dir/status" 2>/dev/null)" = "connected" ] || continue
+        name="${dir##*/}"
+        name="${name#card*-}"
+        case "$name" in
+            HDMI-A-*)
+                if [ -z "$hdmi" ] && [ "$(head -c 1 "$dir/edid" 2>/dev/null | wc -c)" -gt 0 ]; then hdmi="$name"; fi ;;
+            Writeback-*) ;;
+            *) if [ -z "$panel" ]; then panel="$name"; fi ;;
+        esac
     done
-    HDMI_CONN="${HDMI_CONN:-HDMI-A-1}"
+    DISPLAY_CONN="${hdmi:-${panel:-HDMI-A-1}}"
+    log "display connector: $DISPLAY_CONN"
 }
 
 configure_display() {
     set_display_overlay
     if [ "$DISPLAY_BACKEND" = "wlopm" ]; then
-        pin_hdmi_cmdline
+        pin_display_cmdline
     else
-        log "vcgencmd backend: skipping HDMI cmdline pin (full-KMS-only fix)"
+        log "vcgencmd backend: skipping display cmdline pin (full-KMS-only fix)"
     fi
 }
 
@@ -497,28 +502,46 @@ set_display_overlay() {
     rm -f "$tmp"
 }
 
-# Forces the connector connected so a DPMS-off panel's HPD drop doesn't lose the output.
-pin_hdmi_cmdline() {
+# Forces an HDMI connector connected so a DPMS-off panel's HPD drop doesn't lose the output.
+# DSI/DPI panels have no HPD, and pinning HDMI beside them adds a phantom output.
+pin_display_cmdline() {
     local cmdline; cmdline="$(find_boot_file cmdline.txt)"
     if [ -z "$cmdline" ]; then
-        warn "no cmdline.txt found; skipping HDMI pin (screen power-off may be unreliable)"
+        warn "no cmdline.txt found; skipping display pin (screen power-off may be unreliable)"
         return
     fi
-    local line orig; line="$(cat "$cmdline")"; orig="$line"
-    case " $line " in
-        *" video=$HDMI_CONN:"*|*" video=$HDMI_CONN "*) ;;
-        *) line="$line video=$HDMI_CONN:e" ;;
-    esac
-    case " $line " in
-        *" drm_kms_helper.poll="*) ;;
-        *) line="$line drm_kms_helper.poll=0" ;;
+    local orig bak="" tok line=""
+    orig="$(cat "$cmdline")"
+    [ -f "$cmdline.pictureframe.bak" ] && bak=" $(cat "$cmdline.pictureframe.bak") "
+    # Tokens missing from the pre-install backup were added by an earlier run.
+    local -a toks
+    read -ra toks <<< "$orig"
+    for tok in "${toks[@]}"; do
+        case "$tok" in
+            video=*:e|drm_kms_helper.poll=0)
+                if [ -n "$bak" ] && [[ "$bak" != *" $tok "* ]]; then continue; fi ;;
+        esac
+        line="${line:+$line }$tok"
+    done
+    case "$DISPLAY_CONN" in
+        HDMI-A-*)
+            case " $line " in
+                *" video=$DISPLAY_CONN:"*|*" video=$DISPLAY_CONN "*) ;;
+                *) line="$line video=$DISPLAY_CONN:e" ;;
+            esac
+            case " $line " in
+                *" drm_kms_helper.poll="*) ;;
+                *) line="$line drm_kms_helper.poll=0" ;;
+            esac
+            ;;
+        *) log "$DISPLAY_CONN has no hotplug detect, not pinning it" ;;
     esac
     if [ "$line" != "$orig" ]; then
         [ -f "$cmdline.pictureframe.bak" ] || run_cmd cp "$cmdline" "$cmdline.pictureframe.bak"
         printf '%s\n' "$line" | write_file "$cmdline"
-        log "pinned HDMI ($HDMI_CONN) in $cmdline, reboot required"
+        log "updated display pin ($DISPLAY_CONN) in $cmdline, reboot required"
     else
-        log "$cmdline already pinned ($HDMI_CONN)"
+        log "$cmdline already set for $DISPLAY_CONN"
     fi
 }
 
@@ -559,7 +582,7 @@ seed_config() {
     [ -f "$cfg" ] || fresh=1
 
     if [ "$DRY_RUN" -eq 1 ]; then
-        log "[dry-run] would seed $cfg (fresh=$fresh): display.backend=$DISPLAY_BACKEND display.output=$HDMI_CONN wifi.ap_ssid=$AP_SSID app_password=$([ "$APP_PASSWORD_SET" -eq 1 ] && echo set || echo unchanged)"
+        log "[dry-run] would seed $cfg (fresh=$fresh): display.backend=$DISPLAY_BACKEND display.output=$([ "$DISPLAY_OUTPUT_SET" -eq 1 ] && echo "$DISPLAY_CONN" || echo auto) wifi.ap_ssid=$AP_SSID app_password=$([ "$APP_PASSWORD_SET" -eq 1 ] && echo set || echo unchanged)"
         return
     fi
 
@@ -575,8 +598,9 @@ seed_config() {
     if [ "$fresh" -eq 1 ] || [ "$DISPLAY_BACKEND_SET" -eq 1 ]; then
         set_toml_key "$cfg" display backend "\"$DISPLAY_BACKEND\""
     fi
-    if [ "$fresh" -eq 1 ] || [ "$DISPLAY_OUTPUT_SET" -eq 1 ]; then
-        set_toml_key "$cfg" display output "\"$HDMI_CONN\""
+    # Unset, the backend detects the output with the same rule each boot.
+    if [ "$DISPLAY_OUTPUT_SET" -eq 1 ]; then
+        set_toml_key "$cfg" display output "\"$DISPLAY_CONN\""
     fi
     if [ "$fresh" -eq 1 ] || [ "$AP_SSID_SET" -eq 1 ]; then
         set_toml_key "$cfg" wifi ap_ssid "\"$AP_SSID\""
@@ -675,7 +699,7 @@ main() {
     install_polkit
     install_units
     install_labwc
-    detect_hdmi_connector
+    detect_display_connector
     configure_display
     seed_config
     configure_ap

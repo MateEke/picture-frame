@@ -96,7 +96,9 @@ func run() error {
 	restartCh := make(chan struct{}, 1)
 	production := isProduction()
 
-	display, intentStore, scheduleStore, err := newDisplay(production, log, cfg, *screenStatePath, *scheduleStatePath)
+	// A resolved copy: the running config must keep "" so auto-detect doesn't read as a pending restart.
+	displayCfg := startup.ResolveDisplay(log, cfg.Display, displaypkg.ReadConnectors(os.DirFS("/sys/class/drm")))
+	display, intentStore, scheduleStore, err := newDisplay(production, log, displayCfg, *screenStatePath, *scheduleStatePath)
 	if err != nil {
 		return fmt.Errorf("init display: %w", err)
 	}
@@ -133,9 +135,10 @@ func run() error {
 	scheduler.Start(ctx)
 	go scheduler.Run(ctx)
 
-	// Apply configured rotation; if labwc isn't up yet the SSE-connect reconcile heals it.
-	rotator := newRotator(production, log, cfg)
+	// Apply the layout before cog maps. If labwc is still missing, the SSE-connect reconcile heals it.
+	rotator := newRotator(production, log, displayCfg)
 	if rotator != nil {
+		waitForCompositor(ctx, production)
 		rotator.Reconcile(ctx)
 	}
 
@@ -251,6 +254,7 @@ func run() error {
 			Screen:        screen,
 			Schedule:      scheduler,
 			Rotator:       rotator,
+			ActiveOutput:  displayCfg.Output,
 			Bus:           bus,
 			Library:       lib,
 			Slideshow:     slides,

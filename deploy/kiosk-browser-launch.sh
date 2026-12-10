@@ -9,7 +9,13 @@
 # no stale value. Falls back to cog's default if detection fails.
 set -eu
 
-for conn in /sys/class/drm/card*-*/status; do
+# The output the backend drives comes first. Older backends write no output file.
+runtime="${XDG_RUNTIME_DIR:-/run/picture-frame}"
+output="$(cat "$runtime/output" 2>/dev/null || true)"
+patterns="/sys/class/drm/card*-*/status"
+[ -n "$output" ] && patterns="/sys/class/drm/card*-$output/status $patterns"
+
+for conn in $patterns; do
     [ "$(cat "$conn" 2>/dev/null)" = "connected" ] || continue
     mode="$(head -n1 "$(dirname "$conn")/modes" 2>/dev/null || true)"
     case "$mode" in
@@ -24,7 +30,7 @@ done
 
 # A 90/270 transform makes the logical output portrait but the pinned mode above
 # is the native landscape WxH; swap so cog matches. Missing file = no rotation.
-rot="$(cat "${XDG_RUNTIME_DIR:-/run/picture-frame}/rotation" 2>/dev/null || true)"
+rot="$(cat "$runtime/rotation" 2>/dev/null || true)"
 if [ -n "${COG_PLATFORM_WL_VIEW_WIDTH:-}" ]; then
     case "$rot" in
     90 | 270)

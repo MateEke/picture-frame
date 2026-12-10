@@ -20,7 +20,7 @@ That's the whole thing. The installer:
 - detects the CPU architecture and downloads the matching release, verifying it with a
   [minisign](https://jedisct1.github.io/minisign/) signature and a SHA-256 checksum
 - installs the system packages and sets up the kiosk: the compositor, the browser, the
-  background service, the hostname, and the HDMI output
+  background service, the hostname, and the display output
 - seeds a `config.toml` with sensible defaults
 - optionally configures a Wi-Fi recovery hotspot and an admin password
 
@@ -43,8 +43,7 @@ default, so you can press Enter through all of them.
 3. **Automatic OS security updates.** On by default. It enables Debian's security updates only,
    and never reboots on its own.
 
-When it finishes, it offers to reboot. The HDMI output is pinned during install, so a reboot is
-needed to apply it:
+When it finishes, it offers to reboot. It changes display boot settings, which need a reboot:
 
 ```sh
 sudo reboot

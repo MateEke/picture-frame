@@ -116,7 +116,7 @@ describe('settings utils', () => {
 				display: {
 					blank_after: '20m',
 					backend: 'wlopm',
-					output: 'HDMI-A-1',
+					output: '',
 					rotation: 0,
 					locale: 'en-US',
 					hide_clock_date: false,

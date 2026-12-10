@@ -121,6 +121,66 @@ test.describe('settings', () => {
 		await expect(settings.rotation).toHaveValue('90');
 	});
 
+	test('offers auto-detect and flags an output with no display', async ({ page, settings }) => {
+		await page.route('**/api/system/devices', (route) =>
+			route.fulfill({
+				json: {
+					bluetooth_adapters: ['hci0'],
+					display_outputs: ['DSI-1'],
+					active_output: 'DSI-1',
+					rotation_supported: true
+				}
+			})
+		);
+		await settings.goto();
+		await settings.openSection('display');
+		await expect(settings.output).toHaveValue('Auto (DSI-1)');
+
+		await settings.output.click();
+		await settings.output.fill('HDMI-A-1');
+		await settings.labelOutside.click();
+		await expect(settings.outputHint).toBeVisible();
+		await expect(settings.saveBar).toBeVisible();
+
+		await settings.outputList.click();
+		await page.getByRole('option', { name: 'Auto (DSI-1)' }).click();
+		await expect(settings.output).toHaveValue('Auto (DSI-1)');
+		await expect(settings.outputHint).toBeHidden();
+		await expect(settings.saveBar).toBeHidden();
+	});
+
+	test('device fields commit typed names over a selection, and Escape discards them', async ({
+		page,
+		settings
+	}) => {
+		await page.route('**/api/system/devices', (route) =>
+			route.fulfill({
+				json: {
+					bluetooth_adapters: ['hci0'],
+					display_outputs: ['DSI-1'],
+					active_output: 'DSI-1',
+					rotation_supported: true
+				}
+			})
+		);
+		await settings.goto();
+		await settings.openSection('display');
+		await settings.outputList.click();
+		await page.getByRole('option', { name: 'DSI-1', exact: true }).click();
+		await expect(settings.output).toHaveValue('DSI-1');
+
+		await settings.output.click();
+		await settings.output.fill('HDMI-A-2');
+		await settings.output.press('Enter');
+		await expect(settings.output).toHaveValue('HDMI-A-2');
+		await expect(settings.outputHint).toBeVisible();
+
+		await settings.output.click();
+		await settings.output.fill('HDMI-A-3');
+		await settings.output.press('Escape');
+		await expect(settings.output).toHaveValue('HDMI-A-2');
+	});
+
 	test('links to the manual', async ({ settings }) => {
 		await expect(settings.docs).toHaveAttribute('href', /pictureframe\.ekemate\.hu\/manual/);
 	});

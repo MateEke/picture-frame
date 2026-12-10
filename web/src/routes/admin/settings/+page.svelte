@@ -102,6 +102,7 @@
 	let meta = $derived(data.meta);
 	const adapters = $derived(data.devices?.bluetooth_adapters ?? []);
 	const outputs = $derived(data.devices?.display_outputs ?? []);
+	const activeOutput = $derived(data.devices?.active_output ?? '');
 	const logLevels = $derived(meta?.log_levels ?? ['debug', 'info', 'warn', 'error']);
 
 	// Per-section dirty flags surface changes hidden inside collapsed panels.
@@ -309,6 +310,7 @@
 								bind:display={draft.display}
 								savedDisplay={savedConfig.display}
 								{outputs}
+								{activeOutput}
 								rotationSupported={data.devices?.rotation_supported ?? true}
 							/>
 						</div>

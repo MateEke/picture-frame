@@ -34,8 +34,8 @@ func TestLoadDefaults(t *testing.T) {
 	if cfg.Display.Backend != config.DisplayBackendWlopm {
 		t.Errorf("display backend: got %q, want %q", cfg.Display.Backend, config.DisplayBackendWlopm)
 	}
-	if cfg.Display.Output != "HDMI-A-1" {
-		t.Errorf("display output: got %q, want HDMI-A-1", cfg.Display.Output)
+	if cfg.Display.Output != "" {
+		t.Errorf("display output: got %q, want empty (auto-detect)", cfg.Display.Output)
 	}
 	if cfg.Display.HideClockDate {
 		t.Error("display hide_clock_date should default to false")
