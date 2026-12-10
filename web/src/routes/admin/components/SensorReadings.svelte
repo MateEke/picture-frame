@@ -36,7 +36,7 @@
 <!-- auto-fit makes columns track the count (1 fills the row, 2 split it…); 10rem min caps it at 4 -->
 <div class="grid grid-cols-[repeat(auto-fit,minmax(min(100%,10rem),1fr))] gap-2">
 	{#each rows as { key, sensor } (key)}
-		{const Icon = kindIcon(sensor.kind)}
+		{const Icon = $derived(kindIcon(sensor.kind))}
 		{const stale = $derived(isSensorStale(sensor.timestamp, undefined, now))}
 		<div
 			data-testid="sensor-reading"

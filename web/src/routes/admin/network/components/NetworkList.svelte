@@ -33,7 +33,7 @@
 </script>
 
 {#snippet networkRow(net: WiFiNetwork)}
-	{const wpa3Only = isWPA3Only(net.security)}
+	{const wpa3Only = $derived(isWPA3Only(net.security))}
 	{const active = $derived(isActive(net))}
 	<div
 		data-testid="wifi-net"
