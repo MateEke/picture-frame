@@ -347,7 +347,7 @@ func TestSyncKeepsCacheOnListError(t *testing.T) {
 	}
 }
 
-func TestSyncSkipsFetchErrorButCleansTmp(t *testing.T) {
+func TestSyncSkipsFetchError(t *testing.T) {
 	root, lib := setup(t)
 	r := &fakeRemote{}
 	r.set(asset(idA, 1))
@@ -363,6 +363,43 @@ func TestSyncSkipsFetchErrorButCleansTmp(t *testing.T) {
 	}
 	if st := s.Status(); !strings.Contains(st.LastError, "downloads failed") {
 		t.Errorf("partial-failure status: got %q, want substring 'downloads failed'", st.LastError)
+	}
+}
+
+func TestSyncRefetchesEmptyFile(t *testing.T) {
+	root, lib := setup(t)
+	name := idA + "-1.jpg"
+	if err := os.WriteFile(filepath.Join(root.Name(), name), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	lib.Add(name)
+	r := &fakeRemote{}
+	r.set(asset(idA, 1))
+	s := library.NewSyncer(testutil.NopLogger(), r, lib, root, time.Hour, &fakeAdvancer{})
+	runOnce(t, s)
+
+	got, err := os.ReadFile(filepath.Join(root.Name(), name))
+	if err != nil || string(got) != "img:"+idA {
+		t.Errorf("content = %q, %v; want the refetched asset", got, err)
+	}
+	if lib.Len() != 1 {
+		t.Errorf("library len = %d, want 1", lib.Len())
+	}
+}
+
+func TestSyncRejectsEmptyAsset(t *testing.T) {
+	root, lib := setup(t)
+	r := &fakeRemote{}
+	r.set(asset(idA, 1))
+	r.bodies[idA] = nil
+	s := library.NewSyncer(testutil.NopLogger(), r, lib, root, time.Hour, &fakeAdvancer{})
+	runOnce(t, s)
+
+	if got := names(t, root); len(got) != 0 {
+		t.Errorf("an empty asset must leave no file, got %v", got)
+	}
+	if st := s.Status(); !strings.Contains(st.LastError, "downloads failed") {
+		t.Errorf("status = %q, want a download failure", st.LastError)
 	}
 }
 
@@ -395,23 +432,6 @@ func TestSyncStatusRedactsLocalPaths(t *testing.T) {
 	}
 	if !strings.Contains(st.LastError, "<path>") {
 		t.Errorf("LastError should mark redaction: %q", st.LastError)
-	}
-}
-
-func TestSyncCleansLeftoverTmp(t *testing.T) {
-	root, lib := setup(t)
-	stale := idA + "-1.jpg.tmp"
-	if err := os.WriteFile(filepath.Join(root.Name(), stale), []byte("half"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	r := &fakeRemote{}
-	s := library.NewSyncer(testutil.NopLogger(), r, lib, root, time.Hour, &fakeAdvancer{})
-	runOnce(t, s)
-
-	for _, n := range names(t, root) {
-		if n == stale {
-			t.Errorf("leftover %s should have been cleaned", stale)
-		}
 	}
 }
 
@@ -493,21 +513,5 @@ func TestSyncNoAdvanceWhenNothingDownloaded(t *testing.T) {
 	runOnce(t, s)
 	if adv.n != 0 {
 		t.Errorf("advancer called %d times with nothing downloaded, want 0", adv.n)
-	}
-}
-
-func TestSyncCleansAllLeftoverTmpFiles(t *testing.T) {
-	root, lib := setup(t)
-	for _, n := range []string{"a.tmp", "b.tmp"} {
-		f, err := root.OpenFile(n, os.O_CREATE|os.O_WRONLY, 0o644)
-		if err != nil {
-			t.Fatal(err)
-		}
-		_ = f.Close()
-	}
-	s := library.NewSyncer(testutil.NopLogger(), &fakeRemote{}, lib, root, time.Hour, &fakeAdvancer{})
-	runOnce(t, s)
-	if got := names(t, root); len(got) != 0 {
-		t.Errorf("leftover tmp files survived the sweep: %v", got)
 	}
 }

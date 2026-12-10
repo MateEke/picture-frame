@@ -139,7 +139,6 @@ func (s *Syncer) syncOnce(ctx context.Context) {
 		s.setError(err)
 		return
 	}
-	s.cleanTmp()
 
 	wasEmpty := s.lib.Len() == 0
 	stale := local.staleAgainst(remote)
@@ -175,6 +174,7 @@ type localFile struct {
 	name    string
 	id      string
 	version string
+	empty   bool // left by a power cut before writes were synced
 }
 
 type localSet []localFile
@@ -196,20 +196,20 @@ func (ls localSet) staleAgainst(remote []Asset) []localFile {
 	}
 	var out []localFile
 	for _, f := range ls {
-		if v, ok := want[f.id]; !ok || v != f.version {
+		if v, ok := want[f.id]; !ok || v != f.version || f.empty {
 			out = append(out, f)
 		}
 	}
 	return out
 }
 
-// missingFrom returns remote assets that are absent locally (or stale, since
-// the stale version is also deleted in the same cycle).
+// missingFrom returns remote assets that are absent locally (or stale or empty,
+// since those are deleted in the same cycle).
 func (ls localSet) missingFrom(remote []Asset) []Asset {
 	have := ls.byID()
 	var out []Asset
 	for _, a := range remote {
-		if f, ok := have[a.ID]; !ok || f.version != a.Version {
+		if f, ok := have[a.ID]; !ok || f.version != a.Version || f.empty {
 			out = append(out, a)
 		}
 	}
@@ -237,29 +237,11 @@ func (s *Syncer) scanLocal() (localSet, error) {
 		if match == nil {
 			continue
 		}
-		out = append(out, localFile{name: entry.Name(), id: match[1], version: match[2]})
+		info, err := entry.Info()
+		empty := err == nil && info.Size() == 0
+		out = append(out, localFile{name: entry.Name(), id: match[1], version: match[2], empty: empty})
 	}
 	return out, nil
-}
-
-// cleanTmp removes leftover .tmp files from a previous crash.
-func (s *Syncer) cleanTmp() {
-	d, err := s.root.OpenFile(".", os.O_RDONLY, 0)
-	if err != nil {
-		s.log.Debug("library: cleanTmp open failed", "err", err)
-		return
-	}
-	defer d.Close()
-	entries, err := d.ReadDir(-1)
-	if err != nil {
-		s.log.Debug("library: cleanTmp read failed", "err", err)
-		return
-	}
-	for _, e := range entries {
-		if !e.IsDir() && strings.HasSuffix(e.Name(), ".tmp") {
-			_ = s.root.Remove(e.Name())
-		}
-	}
 }
 
 func (s *Syncer) removeFile(f localFile) {
@@ -275,9 +257,7 @@ func (s *Syncer) removeFile(f localFile) {
 
 func (s *Syncer) download(ctx context.Context, a Asset) error {
 	name := SyncedFilename(a)
-	tmp := name + ".tmp"
-	if err := s.writeAtomic(ctx, a.ID, tmp, name); err != nil {
-		_ = s.root.Remove(tmp)
+	if err := s.fetchTo(ctx, a.ID, name); err != nil {
 		return err
 	}
 	s.lib.Add(name)
@@ -296,32 +276,24 @@ func (s *Syncer) download(ctx context.Context, a Asset) error {
 // fs and remote backends share the same per-asset ceiling.
 const maxAssetBytes int64 = 50 << 20
 
-func (s *Syncer) writeAtomic(ctx context.Context, id, tmp, final string) error {
+func (s *Syncer) fetchTo(ctx context.Context, id, name string) error {
 	body, err := s.remote.Fetch(ctx, id)
 	if err != nil {
 		return fmt.Errorf("fetch: %w", err)
 	}
 	defer body.Close()
-	f, err := s.root.OpenFile(tmp, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o644)
-	if err != nil {
-		return fmt.Errorf("create tmp: %w", err)
-	}
-	n, err := io.Copy(f, io.LimitReader(body, maxAssetBytes+1))
-	if err != nil {
-		f.Close()
-		return fmt.Errorf("copy: %w", err)
-	}
-	if n > maxAssetBytes {
-		f.Close()
-		return fmt.Errorf("asset exceeds %d bytes", maxAssetBytes)
-	}
-	if err := f.Close(); err != nil {
-		return fmt.Errorf("close tmp: %w", err)
-	}
-	if err := s.root.Rename(tmp, final); err != nil {
-		return fmt.Errorf("rename: %w", err)
-	}
-	return nil
+	return WriteFile(s.root, name, func(w io.Writer) error {
+		n, err := io.Copy(w, io.LimitReader(body, maxAssetBytes+1))
+		switch {
+		case err != nil:
+			return fmt.Errorf("copy: %w", err)
+		case n == 0:
+			return errors.New("empty asset") // would be refetched every cycle
+		case n > maxAssetBytes:
+			return fmt.Errorf("asset exceeds %d bytes", maxAssetBytes)
+		}
+		return nil
+	})
 }
 
 // safeErrorMessage redacts filesystem paths and caps length so server-side error

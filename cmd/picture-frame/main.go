@@ -154,6 +154,7 @@ func run() error {
 		return fmt.Errorf("open images root: %w", err)
 	}
 	defer imagesRoot.Close()
+	library.RemoveTempFiles(log, imagesRoot)
 
 	aspectStore, err := library.LoadAspectStore(log, imagesRoot)
 	if err != nil {

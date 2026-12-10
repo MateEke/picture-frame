@@ -11,7 +11,7 @@ import (
 	"sync"
 )
 
-// The leading dot keeps this out of the fs loader, syncedNameRe, and cleanTmp.
+// The leading dot keeps this out of the fs loader and syncedNameRe.
 const orderIndexName = ".order.json"
 
 // OrderStore persists the canonical image order as a JSON array sidecar in the
@@ -45,37 +45,21 @@ func LoadOrderStore(log *slog.Logger, root *os.Root) (*OrderStore, []string, err
 	return s, names, nil
 }
 
-// Save writes the order atomically (tmp + rename) through the images root.
+// Save writes the order durably through the images root.
 func (s *OrderStore) Save(names []string) error {
 	data, err := json.Marshal(names)
 	if err != nil {
 		return fmt.Errorf("library: marshal order index: %w", err)
 	}
-	return writeFileAtomic(s.root, orderIndexName, &s.flushMu, data)
+	return writeLocked(s.root, orderIndexName, &s.flushMu, data)
 }
 
-// writeFileAtomic writes data to name within root via a temp file + rename, so a
-// reader never sees a partial file. mu serializes writers sharing the temp name.
-func writeFileAtomic(root *os.Root, name string, mu *sync.Mutex, data []byte) error {
+// writeLocked writes data to name, serialized by mu.
+func writeLocked(root *os.Root, name string, mu *sync.Mutex, data []byte) error {
 	mu.Lock()
 	defer mu.Unlock()
-	tmp := name + ".tmp"
-	f, err := root.OpenFile(tmp, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o644)
-	if err != nil {
-		return fmt.Errorf("library: create %s: %w", name, err)
-	}
-	if _, err := f.Write(data); err != nil {
-		f.Close()
-		_ = root.Remove(tmp)
-		return fmt.Errorf("library: write %s: %w", name, err)
-	}
-	if err := f.Close(); err != nil {
-		_ = root.Remove(tmp)
-		return fmt.Errorf("library: close %s: %w", name, err)
-	}
-	if err := root.Rename(tmp, name); err != nil {
-		_ = root.Remove(tmp)
-		return fmt.Errorf("library: rename %s: %w", name, err)
-	}
-	return nil
+	return WriteFile(root, name, func(w io.Writer) error {
+		_, err := w.Write(data)
+		return err
+	})
 }

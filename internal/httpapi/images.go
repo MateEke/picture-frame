@@ -25,9 +25,8 @@ import (
 )
 
 const (
-	maxUploadBytes    = 50 << 20
-	headerPeekBytes   = 512
-	uploadNameRetries = 5
+	maxUploadBytes  = 50 << 20
+	headerPeekBytes = 512
 	// maxDecodePixels caps the non-JPEG decode: a tiny PNG can declare
 	// dimensions whose decode OOMs a 512MB Pi (30MP ≈ 120MB RGBA).
 	maxDecodePixels = 30_000_000
@@ -253,30 +252,23 @@ func (s *server) handleUploadImage(_ context.Context, input *UploadImageInput) (
 		}
 	}
 
-	name, f, err := s.createImageFile()
-	if err != nil {
-		s.log.Error("failed to create image file", "err", err)
-		return nil, huma.Error500InternalServerError("failed to save image")
-	}
-
-	var writeErr error
+	name := newImageName()
 	var w, h int
-	if format == "jpeg" {
-		_, writeErr = io.Copy(f, br)
-	} else {
-		img, _, decodeErr := image.Decode(br)
-		if decodeErr != nil {
-			writeErr = decodeErr
-		} else {
-			b := img.Bounds()
-			w, h = b.Dx(), b.Dy() // captured free; re-encoded JPEG keeps these dims
-			writeErr = stdjpeg.Encode(f, img, &stdjpeg.Options{Quality: 85})
+	err = library.WriteFile(s.imagesRoot, name, func(f io.Writer) error {
+		if format == "jpeg" {
+			_, err := io.Copy(f, br)
+			return err
 		}
-	}
-	closeErr := f.Close()
-	if writeErr != nil || closeErr != nil {
-		_ = s.imagesRoot.Remove(name)
-		s.log.Error("failed to save image", "format", format, "writeErr", writeErr, "closeErr", closeErr)
+		img, _, err := image.Decode(br)
+		if err != nil {
+			return err
+		}
+		b := img.Bounds()
+		w, h = b.Dx(), b.Dy() // the re-encoded JPEG keeps these dims
+		return stdjpeg.Encode(f, img, &stdjpeg.Options{Quality: 85})
+	})
+	if err != nil {
+		s.log.Error("failed to save image", "format", format, "err", err)
 		return nil, huma.Error500InternalServerError("failed to save image")
 	}
 
@@ -334,22 +326,9 @@ func sniffImageFormat(sniff []byte) (string, bool) {
 	}
 }
 
-// createImageFile opens a fresh, uniquely-named file in the images root,
-// retrying on the rare O_EXCL collision.
-func (s *server) createImageFile() (string, *os.File, error) {
-	for range uploadNameRetries {
-		var buf [8]byte
-		if _, err := crand.Read(buf[:]); err != nil {
-			return "", nil, fmt.Errorf("random: %w", err)
-		}
-		name := fmt.Sprintf("%d-%x.jpg", time.Now().UnixMilli(), buf)
-		f, err := s.imagesRoot.OpenFile(name, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o644)
-		if err == nil {
-			return name, f, nil
-		}
-		if !errors.Is(err, os.ErrExist) {
-			return "", nil, err
-		}
-	}
-	return "", nil, errors.New("could not allocate unique image filename")
+// newImageName returns a unique upload name: millisecond time plus 64 random bits.
+func newImageName() string {
+	var buf [8]byte
+	_, _ = crand.Read(buf[:]) // never fails since Go 1.24
+	return fmt.Sprintf("%d-%x.jpg", time.Now().UnixMilli(), buf)
 }

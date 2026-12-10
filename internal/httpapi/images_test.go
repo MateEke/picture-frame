@@ -1,12 +1,7 @@
 package httpapi_test
 
-// Coverage note: three error branches in images.go are intentionally left
-// uncovered because they guard against failures that cannot be triggered
-// through inputs, only by injecting fakes for rand/fs into production code,
-// which isn't worth the test-only surface:
-//   - createImageFile: crypto/rand.Read returning an error
-//   - createImageFile: uploadNameRetries exhausted (same-ms name collisions)
-//   - handleServeImage: Stat failing on a just-opened descriptor
+// Coverage note: handleServeImage's Stat failing on a just-opened descriptor is
+// left uncovered, since only a fake fs in production code could trigger it.
 
 import (
 	"bytes"
@@ -297,8 +292,7 @@ func TestUploadReEncodesToJPEG(t *testing.T) {
 	}
 }
 
-// Closing the root makes OpenFile return ErrClosed (a non-ErrExist error), so
-// createImageFile bails and the handler reports 500 rather than retrying.
+// Closing the root makes the write fail, so the handler reports 500.
 func TestUploadCreateFileError(t *testing.T) {
 	h := newImageServer(t)
 	_ = h.root.Close()
@@ -402,6 +396,9 @@ func TestUploadRejected(t *testing.T) {
 			}
 			if got := len(h.lib.List()); got != 0 {
 				t.Errorf("library has %d entries after rejected upload, want 0", got)
+			}
+			if entries, _ := os.ReadDir(h.root.Name()); len(entries) != 0 {
+				t.Errorf("images dir has %d entries after rejected upload, want 0", len(entries))
 			}
 		})
 	}
