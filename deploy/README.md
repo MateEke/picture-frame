@@ -11,8 +11,8 @@ gotchas worth knowing when maintaining or debugging a deployment.
 
 - **`wlopm` (default, recommended).** Full KMS (`dtoverlay=vc4-kms-v3d`) via the labwc compositor,
   with screen power through `wlr-output-power-management-v1` (real DPMS that keeps the output
-  configured). The installer also pins the HDMI connector in `cmdline.txt` so a DPMS-off panel does
-  not drop the output. Units: `labwc.service`, `kiosk-browser.service` (cog as a labwc client), and
+  configured). The installer also pins an HDMI connector in `cmdline.txt` so a DPMS-off panel does
+  not drop the output. DSI and DPI panels have no hotplug detect, so they are not pinned. Units: `labwc.service`, `kiosk-browser.service` (cog as a labwc client), and
   `kiosk-backend.service`. labwc and the browser are separate services (not `cage -- cog`), so a cog
   crash restarts only cog while labwc holds the panel power state, and a manually-off screen does not
   flash back on.
