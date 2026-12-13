@@ -10,6 +10,9 @@ and configuration are saved with the frame.
 Plugins are reviewed parts of the firmware, not downloaded packages. Activating one only enables
 its built-in feature; it does not download or execute third-party code.
 
+Use **Search plugins** to match a name, category, or description. The category and status filters can
+be combined with the search, and **Clear filters** restores the full list.
+
 ## Display layout
 
 The **Display layout** plugin includes presets for placing the clock and readings at the bottom, at
@@ -69,3 +72,13 @@ kiosk. The chart compares the configured sources and is refreshed every five min
 kept in `temperature-history.jsonl` beside the application by default. It is separate from the
 regular settings file and remains on disk when collection is deactivated. When the plugin is active
 again, new readings continue to be recorded.
+
+## Adding a bundled plugin
+
+Plugin metadata and lifecycle accessors are registered in `internal/plugins/catalog.go`. Add the
+plugin's configuration and defaults in `internal/config`, then add its settings serializer and
+updater to the `pluginAPIs` registry in `internal/httpapi/plugins.go`. Registry tests ensure every
+catalog entry has both handlers. Add plugin-specific UI in the Plugins page and only add dedicated
+API routes or kiosk payload fields when the feature needs them. Keep plugin-specific validation and
+runtime behavior with that plugin rather than adding new cases to shared lifecycle and settings
+dispatch.

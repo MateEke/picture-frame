@@ -17,10 +17,55 @@ type Descriptor struct {
 	Enabled     bool   `json:"enabled"`
 }
 
-func Catalog(cfg config.PluginsConfig) []Descriptor {
-	return []Descriptor{
-		{ID: IDLayout, Name: "Display layout", Category: "Design", Description: "Choose where the clock and readings appear on the frame.", Installed: cfg.Layout.Installed, Enabled: cfg.Layout.Enabled},
-		{ID: IDQuote, Name: "Daily quote", Category: "Content", Description: "Show a quote fetched from a configurable HTTP(S) JSON or text endpoint.", Installed: cfg.Quote.Installed, Enabled: cfg.Quote.Enabled},
-		{ID: IDHistory, Name: "Temperature history", Category: "Charts", Description: "Compare local sensor and internet temperatures over time, in the admin chart or optionally on the frame.", Installed: cfg.History.Installed, Enabled: cfg.History.Enabled},
+type Definition struct {
+	Descriptor Descriptor
+	Lifecycle  func(*config.PluginsConfig) (installed, enabled *bool)
+}
+
+var definitions = []Definition{
+	{
+		Descriptor: Descriptor{ID: IDLayout, Name: "Display layout", Category: "Design", Description: "Choose where the clock and readings appear on the frame."},
+		Lifecycle: func(cfg *config.PluginsConfig) (*bool, *bool) {
+			return &cfg.Layout.Installed, &cfg.Layout.Enabled
+		},
+	},
+	{
+		Descriptor: Descriptor{ID: IDQuote, Name: "Daily quote", Category: "Content", Description: "Show a quote fetched from a configurable HTTP(S) JSON or text endpoint."},
+		Lifecycle: func(cfg *config.PluginsConfig) (*bool, *bool) {
+			return &cfg.Quote.Installed, &cfg.Quote.Enabled
+		},
+	},
+	{
+		Descriptor: Descriptor{ID: IDHistory, Name: "Temperature history", Category: "Charts", Description: "Compare local sensor and internet temperatures over time, in the admin chart or optionally on the frame."},
+		Lifecycle: func(cfg *config.PluginsConfig) (*bool, *bool) {
+			return &cfg.History.Installed, &cfg.History.Enabled
+		},
+	},
+}
+
+func Definitions() []Definition {
+	return append([]Definition(nil), definitions...)
+}
+
+func Find(id string) (Definition, bool) {
+	for _, definition := range definitions {
+		if definition.Descriptor.ID == id {
+			return definition, true
+		}
 	}
+	return Definition{}, false
+}
+
+func Catalog(cfg config.PluginsConfig) []Descriptor {
+	out := make([]Descriptor, 0, len(definitions))
+	for _, definition := range definitions {
+		descriptor := definition.Descriptor
+		if definition.Lifecycle != nil {
+			installed, enabled := definition.Lifecycle(&cfg)
+			descriptor.Installed = installed != nil && *installed
+			descriptor.Enabled = enabled != nil && *enabled
+		}
+		out = append(out, descriptor)
+	}
+	return out
 }

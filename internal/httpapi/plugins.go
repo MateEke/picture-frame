@@ -80,6 +80,46 @@ type quoteOutput struct {
 	}
 }
 
+type pluginAPI struct {
+	settings func(config.Config) PluginDTO
+	update   func(*config.Config, PluginSettingsDTO) error
+}
+
+var pluginAPIs = map[string]pluginAPI{
+	plugins.IDLayout: {
+		settings: func(cfg config.Config) PluginDTO {
+			return PluginDTO{
+				Position: cfg.Plugins.Layout.Position,
+				Items:    layoutItemsPointer(cfg.Plugins.Layout.Items),
+			}
+		},
+		update: updateLayoutSettings,
+	},
+	plugins.IDQuote: {
+		settings: func(cfg config.Config) PluginDTO {
+			return PluginDTO{
+				URL:           cfg.Plugins.Quote.URL,
+				JSONPath:      cfg.Plugins.Quote.JSONPath,
+				Refresh:       durString(cfg.Plugins.Quote.Refresh.Duration),
+				FontFamily:    cfg.Plugins.Quote.FontFamily,
+				Color:         cfg.Plugins.Quote.Color,
+				FontSize:      cfg.Plugins.Quote.FontSize,
+				QuotePosition: positionPointer(cfg.Plugins.Quote.Position),
+			}
+		},
+		update: updateQuoteSettings,
+	},
+	plugins.IDHistory: {
+		settings: func(cfg config.Config) PluginDTO {
+			return PluginDTO{
+				RetentionDays: cfg.Plugins.History.RetentionDays,
+				ShowOnFrame:   boolPointer(cfg.Plugins.History.ShowOnFrame),
+			}
+		},
+		update: updateHistorySettings,
+	},
+}
+
 func (s *server) registerPluginRoutes(api huma.API) {
 	huma.Register(api, huma.Operation{
 		OperationID: "get-plugins",
@@ -155,21 +195,9 @@ func pluginDTOs(cfg config.Config) []PluginDTO {
 	out := make([]PluginDTO, 0, len(descriptors))
 	for _, descriptor := range descriptors {
 		dto := PluginDTO{Descriptor: descriptor}
-		switch descriptor.ID {
-		case plugins.IDLayout:
-			dto.Position = cfg.Plugins.Layout.Position
-			dto.Items = layoutItemsPointer(cfg.Plugins.Layout.Items)
-		case plugins.IDQuote:
-			dto.URL = cfg.Plugins.Quote.URL
-			dto.JSONPath = cfg.Plugins.Quote.JSONPath
-			dto.Refresh = durString(cfg.Plugins.Quote.Refresh.Duration)
-			dto.FontFamily = cfg.Plugins.Quote.FontFamily
-			dto.Color = cfg.Plugins.Quote.Color
-			dto.FontSize = cfg.Plugins.Quote.FontSize
-			dto.QuotePosition = positionPointer(cfg.Plugins.Quote.Position)
-		case plugins.IDHistory:
-			dto.RetentionDays = cfg.Plugins.History.RetentionDays
-			dto.ShowOnFrame = boolPointer(cfg.Plugins.History.ShowOnFrame)
+		if api, ok := pluginAPIs[descriptor.ID]; ok && api.settings != nil {
+			dto = api.settings(cfg)
+			dto.Descriptor = descriptor
 		}
 		out = append(out, dto)
 	}
@@ -212,51 +240,14 @@ func (s *server) handlePluginSettings(input *pluginSettingsInput) (*pluginMutati
 	}
 	var invalid error
 	if err := s.store.Update(func(c *config.Config) error {
-		switch input.PluginID {
-		case plugins.IDLayout:
-			if input.Body.Position != "" {
-				c.Plugins.Layout.Position = input.Body.Position
-			}
-			if input.Body.Items != nil {
-				c.Plugins.Layout.Items = *input.Body.Items
-			}
-		case plugins.IDQuote:
-			if input.Body.URL != "" {
-				c.Plugins.Quote.URL = input.Body.URL
-			}
-			if input.Body.JSONPath != "" || input.Body.URL != "" {
-				c.Plugins.Quote.JSONPath = input.Body.JSONPath
-			}
-			if input.Body.Refresh != "" {
-				refresh, err := parseDuration(input.Body.Refresh, "plugins.daily_quote.refresh")
-				if err != nil {
-					invalid = err
-					return err
-				}
-				c.Plugins.Quote.Refresh = refresh
-			}
-			if input.Body.FontFamily != "" {
-				c.Plugins.Quote.FontFamily = input.Body.FontFamily
-			}
-			if input.Body.Color != "" {
-				c.Plugins.Quote.Color = input.Body.Color
-			}
-			if input.Body.FontSize != nil {
-				c.Plugins.Quote.FontSize = *input.Body.FontSize
-			}
-			if input.Body.QuotePosition != nil {
-				c.Plugins.Quote.Position = *input.Body.QuotePosition
-			}
-		case plugins.IDHistory:
-			if input.Body.RetentionDays != 0 {
-				c.Plugins.History.RetentionDays = input.Body.RetentionDays
-			}
-			if input.Body.ShowOnFrame != nil {
-				c.Plugins.History.ShowOnFrame = *input.Body.ShowOnFrame
-			}
-		default:
+		api, ok := pluginAPIs[input.PluginID]
+		if !ok || api.update == nil {
 			invalid = fmt.Errorf("unknown plugin %q", input.PluginID)
 			return invalid
+		}
+		if err := api.update(c, input.Body); err != nil {
+			invalid = err
+			return err
 		}
 		c.Normalize()
 		if err := c.Validate(); err != nil {
@@ -279,16 +270,13 @@ func (s *server) handlePluginSettings(input *pluginSettingsInput) (*pluginMutati
 }
 
 func updatePluginLifecycle(cfg *config.PluginsConfig, id, action string) error {
-	var installed, enabled *bool
-	switch id {
-	case plugins.IDLayout:
-		installed, enabled = &cfg.Layout.Installed, &cfg.Layout.Enabled
-	case plugins.IDQuote:
-		installed, enabled = &cfg.Quote.Installed, &cfg.Quote.Enabled
-	case plugins.IDHistory:
-		installed, enabled = &cfg.History.Installed, &cfg.History.Enabled
-	default:
+	definition, ok := plugins.Find(id)
+	if !ok || definition.Lifecycle == nil {
 		return fmt.Errorf("unknown plugin %q", id)
+	}
+	installed, enabled := definition.Lifecycle(cfg)
+	if installed == nil || enabled == nil {
+		return fmt.Errorf("plugin %q has an incomplete lifecycle definition", id)
 	}
 	switch action {
 	case "activate":
@@ -308,6 +296,55 @@ func updatePluginLifecycle(cfg *config.PluginsConfig, id, action string) error {
 		*enabled = false
 	default:
 		return fmt.Errorf("unknown plugin action %q", action)
+	}
+	return nil
+}
+
+func updateLayoutSettings(c *config.Config, input PluginSettingsDTO) error {
+	if input.Position != "" {
+		c.Plugins.Layout.Position = input.Position
+	}
+	if input.Items != nil {
+		c.Plugins.Layout.Items = *input.Items
+	}
+	return nil
+}
+
+func updateQuoteSettings(c *config.Config, input PluginSettingsDTO) error {
+	if input.URL != "" {
+		c.Plugins.Quote.URL = input.URL
+	}
+	if input.JSONPath != "" || input.URL != "" {
+		c.Plugins.Quote.JSONPath = input.JSONPath
+	}
+	if input.Refresh != "" {
+		refresh, err := parseDuration(input.Refresh, "plugins.daily_quote.refresh")
+		if err != nil {
+			return err
+		}
+		c.Plugins.Quote.Refresh = refresh
+	}
+	if input.FontFamily != "" {
+		c.Plugins.Quote.FontFamily = input.FontFamily
+	}
+	if input.Color != "" {
+		c.Plugins.Quote.Color = input.Color
+	}
+	if input.FontSize != nil {
+		c.Plugins.Quote.FontSize = *input.FontSize
+	}
+	if input.QuotePosition != nil {
+		c.Plugins.Quote.Position = *input.QuotePosition
+	}
+	return nil
+}
+
+func updateHistorySettings(c *config.Config, input PluginSettingsDTO) error {
+	if input.RetentionDays != 0 {
+		c.Plugins.History.RetentionDays = input.RetentionDays
+	}
+	if input.ShowOnFrame != nil {
+		c.Plugins.History.ShowOnFrame = *input.ShowOnFrame
 	}
 	return nil
 }

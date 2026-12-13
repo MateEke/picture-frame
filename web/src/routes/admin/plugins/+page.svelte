@@ -1,27 +1,11 @@
 <script lang="ts">
 	import { Switch } from '@skeletonlabs/skeleton-svelte';
 	import { onMount } from 'svelte';
+	import type { PluginDto } from '#lib/api/types.gen.js';
 	import { toaster } from '#lib/toaster.js';
+	import { filterPlugins } from '#lib/pluginFilters.js';
 
-	type Plugin = {
-		id: string;
-		name: string;
-		category: string;
-		description: string;
-		installed: boolean;
-		enabled: boolean;
-		position?: string;
-		items?: LayoutItems;
-		url?: string;
-		json_path?: string;
-		refresh?: string;
-		font_family?: string;
-		color?: string;
-		font_size?: number;
-		quote_position?: ElementPosition;
-		retention_days?: number;
-		show_on_frame?: boolean;
-	};
+	type Plugin = PluginDto;
 
 	type Sample = {
 		timestamp: string;
@@ -86,8 +70,19 @@
 	let saving = $state(false);
 	let historyLoading = $state(false);
 	let error = $state('');
+	let searchQuery = $state('');
+	let selectedCategory = $state('all');
+	let selectedStatus = $state<'all' | 'active' | 'inactive'>('all');
 
 	const history = $derived(plugins.find((plugin) => plugin.id === 'temperature-history'));
+	const categories = $derived([...new Set(plugins.map((plugin) => plugin.category))].sort());
+	const filteredPlugins = $derived(
+		filterPlugins(plugins, {
+			query: searchQuery,
+			category: selectedCategory,
+			status: selectedStatus
+		})
+	);
 	const sourceOptions = $derived.by(() => {
 		const options: Record<string, string> = {};
 		for (const sample of samples) {
@@ -353,8 +348,76 @@
 	{#if loading}
 		<p class="text-surface-500-400">Loading plugins…</p>
 	{:else}
+		<div
+			class="bg-surface-100-900 grid gap-3 rounded-2xl border p-4 sm:grid-cols-[minmax(14rem,1fr)_12rem_12rem] sm:items-end sm:p-5"
+		>
+			<label class="flex flex-col gap-1.5 text-sm">
+				<span class="font-semibold">Search plugins</span>
+				<div class="relative">
+					<svg
+						class="text-surface-500-400 pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2"
+						viewBox="0 0 24 24"
+						fill="none"
+						stroke="currentColor"
+						stroke-width="2"
+						aria-hidden="true"
+					>
+						<circle cx="11" cy="11" r="7" />
+						<path d="m20 20-4-4" />
+					</svg>
+					<input
+						class="input pl-10"
+						type="search"
+						bind:value={searchQuery}
+						placeholder="Name, category or description"
+						aria-label="Search plugins"
+						data-testid="plugin-search"
+					/>
+				</div>
+			</label>
+			<label class="flex flex-col gap-1.5 text-sm">
+				<span class="font-semibold">Category</span>
+				<select
+					class="select"
+					bind:value={selectedCategory}
+					aria-label="Filter plugins by category"
+				>
+					<option value="all">All categories</option>
+					{#each categories as category (category)}
+						<option value={category}>{category}</option>
+					{/each}
+				</select>
+			</label>
+			<label class="flex flex-col gap-1.5 text-sm">
+				<span class="font-semibold">Status</span>
+				<select class="select" bind:value={selectedStatus} aria-label="Filter plugins by status">
+					<option value="all">All plugins</option>
+					<option value="active">Active</option>
+					<option value="inactive">Inactive</option>
+				</select>
+			</label>
+		</div>
+		<div class="flex items-center justify-between gap-3">
+			<p class="text-surface-500-400 text-sm" aria-live="polite" data-testid="plugin-result-count">
+				Showing {filteredPlugins.length} of {plugins.length} plugins
+			</p>
+			{#if searchQuery || selectedCategory !== 'all' || selectedStatus !== 'all'}
+				<button
+					type="button"
+					class="btn variant-ghost text-sm"
+					onclick={() => {
+						searchQuery = '';
+						selectedCategory = 'all';
+						selectedStatus = 'all';
+					}}
+					data-testid="plugin-filter-reset"
+				>
+					Clear filters
+				</button>
+			{/if}
+		</div>
 		<div class="grid gap-5">
-			{#each plugins as plugin (plugin.id)}
+			{#each filteredPlugins as plugin (plugin.id)}
 				<section class="card bg-surface-100-900 overflow-hidden rounded-2xl border">
 					<div class="flex flex-wrap items-center justify-between gap-4 p-5 sm:p-6">
 						<div class="flex min-w-0 flex-1 items-center gap-4">
@@ -656,7 +719,9 @@
 									<input type="checkbox" bind:checked={showChartOnFrame} />
 									<span>Show a 24-hour temperature chart on the frame</span>
 								</label>
-								<button class="btn variant-filled-primary" disabled={saving}>Save settings</button>
+								<button class="btn variant-filled-primary" disabled={saving}>
+									Save settings
+								</button>
 								{#if plugin.enabled}
 									<label class="ml-auto flex flex-col gap-1 text-sm">
 										<span>Chart range</span>
@@ -751,6 +816,13 @@
 						</div>
 					{/if}
 				</section>
+			{:else}
+				<div class="bg-surface-100-900 rounded-2xl border px-6 py-12 text-center">
+					<p class="font-semibold">No plugins match those filters</p>
+					<p class="text-surface-500-400 mt-1 text-sm">
+						Try another search term or clear your filters.
+					</p>
+				</div>
 			{/each}
 		</div>
 	{/if}
