@@ -1,14 +1,14 @@
 ---
 title: Plugins
-description: Install and configure the bundled extensions for the frame.
+description: Activate and configure the bundled extensions for the frame.
 ---
 
-The admin interface at **Plugins** manages the extensions bundled with the frame. Choose **Install**
-to add an extension to your setup, then **Activate** it. Installed plugins can be deactivated or
-uninstalled at any time. Plugin state and settings are saved with the frame configuration.
+The admin interface at **Plugins** manages the extensions bundled with the frame. Use each plugin's
+switch to activate or deactivate it. Settings remain available while a plugin is off, and its state
+and configuration are saved with the frame.
 
-Plugins are reviewed parts of the firmware, not downloaded packages. Installing or uninstalling one
-changes its state in the app; it does not download or execute third-party code.
+Plugins are reviewed parts of the firmware, not downloaded packages. Activating one only enables
+its built-in feature; it does not download or execute third-party code.
 
 ## Display layout
 
@@ -67,5 +67,5 @@ recent samples to keep disk usage predictable.
 Enable **Show a 24-hour temperature chart on the frame** to add a compact, live-updating graph to the
 kiosk. The chart compares the configured sources and is refreshed every five minutes. The history is
 kept in `temperature-history.jsonl` beside the application by default. It is separate from the
-regular settings file and remains on disk when collection is deactivated or the plugin is uninstalled.
-If the plugin is installed and active again, new readings continue to be recorded.
+regular settings file and remains on disk when collection is deactivated. When the plugin is active
+again, new readings continue to be recorded.

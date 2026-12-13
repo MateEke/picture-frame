@@ -97,7 +97,7 @@ func (s *server) registerPluginRoutes(api huma.API) {
 		OperationID:   "manage-plugin",
 		Method:        http.MethodPost,
 		Path:          "/api/plugins/{pluginID}/{action}",
-		Summary:       "Install, uninstall, enable or disable a bundled plugin",
+		Summary:       "Activate or deactivate a bundled plugin",
 		DefaultStatus: http.StatusOK,
 	}, func(_ context.Context, input *pluginActionInput) (*pluginMutationOutput, error) {
 		return s.handlePluginAction(input)
@@ -291,6 +291,10 @@ func updatePluginLifecycle(cfg *config.PluginsConfig, id, action string) error {
 		return fmt.Errorf("unknown plugin %q", id)
 	}
 	switch action {
+	case "activate":
+		*installed, *enabled = true, true
+	case "deactivate":
+		*enabled = false
 	case "install":
 		*installed, *enabled = true, false
 	case "uninstall":

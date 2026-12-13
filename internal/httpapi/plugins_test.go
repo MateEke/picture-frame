@@ -48,6 +48,37 @@ func TestPluginLifecycleRequiresInstallAndPersists(t *testing.T) {
 	}
 }
 
+func TestPluginActivationSwitchPersistsState(t *testing.T) {
+	saved := defaultSaved()
+	srv := httpapi.NewServer(httpapi.Config{
+		Log:           testutil.NopLogger(),
+		Screen:        &mockScreen{},
+		Bus:           state.NewBus(),
+		Store:         config.NewStore(saved, filepath.Join(t.TempDir(), "overrides.toml")),
+		RunningConfig: saved,
+	})
+
+	activate := httptest.NewRecorder()
+	srv.ServeHTTP(activate, httptest.NewRequest(http.MethodPost, "/api/plugins/layout/activate", nil))
+	if activate.Code != http.StatusOK {
+		t.Fatalf("activate plugin: got %d, want 200 (%s)", activate.Code, activate.Body.String())
+	}
+	if !strings.Contains(activate.Body.String(), `"installed":true`) ||
+		!strings.Contains(activate.Body.String(), `"enabled":true`) {
+		t.Fatalf("activation state was not returned: %s", activate.Body.String())
+	}
+
+	deactivate := httptest.NewRecorder()
+	srv.ServeHTTP(deactivate, httptest.NewRequest(http.MethodPost, "/api/plugins/layout/deactivate", nil))
+	if deactivate.Code != http.StatusOK {
+		t.Fatalf("deactivate plugin: got %d, want 200 (%s)", deactivate.Code, deactivate.Body.String())
+	}
+	if !strings.Contains(deactivate.Body.String(), `"installed":true`) ||
+		!strings.Contains(deactivate.Body.String(), `"enabled":false`) {
+		t.Fatalf("deactivation state was not returned: %s", deactivate.Body.String())
+	}
+}
+
 func TestPluginSettingsAndHistoryEndpoint(t *testing.T) {
 	saved := defaultSaved()
 	saved.Plugins.Layout.Installed = true

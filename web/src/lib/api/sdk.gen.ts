@@ -152,7 +152,7 @@ export const apiUpdatePluginSettings = <ThrowOnError extends boolean = false>(op
 });
 
 /**
- * Install, uninstall, enable or disable a bundled plugin
+ * Activate or deactivate a bundled plugin
  */
 export const apiManagePlugin = <ThrowOnError extends boolean = false>(options: Options<ManagePluginData, ThrowOnError>): RequestResult<ManagePluginResponses, ManagePluginErrors, ThrowOnError> => (options.client ?? client).post<ManagePluginResponses, ManagePluginErrors, ThrowOnError>({ url: '/api/plugins/{pluginID}/{action}', ...options });
 

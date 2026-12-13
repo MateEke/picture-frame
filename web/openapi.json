@@ -2753,7 +2753,7 @@
             "description": "Error"
           }
         },
-        "summary": "Install, uninstall, enable or disable a bundled plugin"
+        "summary": "Activate or deactivate a bundled plugin"
       }
     },
     "/api/screen": {

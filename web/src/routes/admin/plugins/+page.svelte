@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { Switch } from '@skeletonlabs/skeleton-svelte';
 	import { onMount } from 'svelte';
 	import { toaster } from '#lib/toaster.js';
 
@@ -208,16 +209,17 @@
 		showChartOnFrame = plugin?.show_on_frame ?? false;
 	}
 
-	async function lifecycle(plugin: Plugin, action: 'install' | 'uninstall' | 'enable' | 'disable') {
+	async function setPluginActive(plugin: Plugin, active: boolean) {
 		saving = true;
 		error = '';
 		try {
+			const action = active ? 'activate' : 'deactivate';
 			const result = await request<Plugin[]>(`/api/plugins/${plugin.id}/${action}`, {
 				method: 'POST'
 			});
 			setPlugins(result);
 			toaster.success({
-				title: `${plugin.name} ${action === 'install' ? 'installed' : action === 'uninstall' ? 'removed' : action + 'd'}`
+				title: `${plugin.name} ${active ? 'activated' : 'deactivated'}`
 			});
 		} catch (reason) {
 			error = errorText(reason);
@@ -329,12 +331,18 @@
 	<title>Plugins · Picture Frame</title>
 </svelte:head>
 
-<div class="mx-auto max-w-4xl space-y-6">
-	<header class="space-y-1">
+<div class="mx-auto max-w-5xl space-y-6">
+	<header
+		class="from-primary-500/10 via-surface-100-900 to-surface-100-900 rounded-2xl border bg-linear-to-br p-6 sm:p-8"
+	>
+		<div class="text-primary-500 mb-3 flex items-center gap-2 text-sm font-semibold">
+			<span class="bg-primary-500 size-2 rounded-full"></span>
+			FRAME EXTENSIONS
+		</div>
 		<h1 class="h2">Plugins</h1>
-		<p class="text-surface-500-400 text-sm">
-			Manage the bundled extensions for your frame. Plugins are included with the firmware; no
-			external code is downloaded or run.
+		<p class="text-surface-500-400 mt-2 max-w-2xl text-sm leading-relaxed">
+			Make your frame yours. Activate the features you want, then fine-tune how they look and work.
+			Everything is built in—nothing extra is downloaded.
 		</p>
 	</header>
 
@@ -345,60 +353,108 @@
 	{#if loading}
 		<p class="text-surface-500-400">Loading plugins…</p>
 	{:else}
-		<div class="space-y-4">
+		<div class="grid gap-5">
 			{#each plugins as plugin (plugin.id)}
-				<section class="card bg-surface-100-900 space-y-4 p-5">
-					<div class="flex flex-wrap items-start justify-between gap-4">
-						<div class="min-w-0 flex-1">
-							<div class="mb-1 flex flex-wrap items-center gap-2">
-								<h2 class="h4">{plugin.name}</h2>
-								<span class="badge variant-soft-primary">{plugin.category}</span>
-								{#if plugin.installed}
-									<span
-										class="badge {plugin.enabled ? 'variant-soft-success' : 'variant-soft-warning'}"
+				<section class="card bg-surface-100-900 overflow-hidden rounded-2xl border">
+					<div class="flex flex-wrap items-center justify-between gap-4 p-5 sm:p-6">
+						<div class="flex min-w-0 flex-1 items-center gap-4">
+							<div
+								class="bg-primary-500/10 text-primary-500 flex size-12 shrink-0 items-center justify-center rounded-xl text-sm font-bold"
+								aria-hidden="true"
+							>
+								{#if plugin.id === 'layout'}
+									<svg
+										viewBox="0 0 24 24"
+										fill="none"
+										stroke="currentColor"
+										stroke-width="1.8"
+										class="size-6"
 									>
-										{plugin.enabled ? 'Active' : 'Inactive'}
-									</span>
+										<rect x="3" y="3" width="8" height="8" rx="2" />
+										<rect x="13" y="3" width="8" height="5" rx="2" />
+										<rect x="13" y="10" width="8" height="11" rx="2" />
+										<rect x="3" y="13" width="8" height="8" rx="2" />
+									</svg>
+								{:else if plugin.id === 'daily-quote'}
+									<svg
+										viewBox="0 0 24 24"
+										fill="none"
+										stroke="currentColor"
+										stroke-width="1.8"
+										stroke-linecap="round"
+										stroke-linejoin="round"
+										class="size-6"
+									>
+										<path d="M3 21c3-1 5-3 5-7V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v4a2 2 0 0 0 2 2h3" />
+										<path
+											d="M14 21c3-1 5-3 5-7V5a2 2 0 0 0-2-2h-1a2 2 0 0 0-2 2v4a2 2 0 0 0 2 2h3"
+										/>
+									</svg>
+								{:else}
+									<svg
+										viewBox="0 0 24 24"
+										fill="none"
+										stroke="currentColor"
+										stroke-width="1.8"
+										stroke-linecap="round"
+										stroke-linejoin="round"
+										class="size-6"
+									>
+										<path d="M3 3v18h18" />
+										<path d="m19 9-5 5-4-4-5 5" />
+									</svg>
 								{/if}
 							</div>
-							<p class="text-surface-500-400 text-sm">{plugin.description}</p>
+							<div class="min-w-0">
+								<div class="mb-1 flex flex-wrap items-center gap-2">
+									<h2 class="h4">{plugin.name}</h2>
+									<span class="badge variant-soft-primary">{plugin.category}</span>
+								</div>
+								<p class="text-surface-500-400 text-sm leading-relaxed">{plugin.description}</p>
+							</div>
 						</div>
-						<div class="flex flex-wrap gap-2">
-							{#if !plugin.installed}
-								<button
-									class="btn variant-filled-primary"
-									disabled={saving}
-									onclick={() => lifecycle(plugin, 'install')}
-								>
-									Install
-								</button>
-							{:else}
-								<button
-									class="btn variant-filled-primary"
-									disabled={saving}
-									onclick={() => lifecycle(plugin, plugin.enabled ? 'disable' : 'enable')}
-								>
-									{plugin.enabled ? 'Deactivate' : 'Activate'}
-								</button>
-								<button
-									class="btn variant-soft"
-									disabled={saving}
-									onclick={() => lifecycle(plugin, 'uninstall')}
-								>
-									Uninstall
-								</button>
-							{/if}
+						<div class="flex min-w-36 items-center justify-between gap-3 sm:justify-end">
+							<span
+								class="badge {plugin.enabled ? 'variant-soft-success' : 'variant-soft'}"
+								aria-live="polite"
+							>
+								{plugin.enabled ? 'Active' : 'Off'}
+							</span>
+							<Switch
+								checked={plugin.enabled}
+								disabled={saving || (plugin.id === 'daily-quote' && !quoteURL.trim())}
+								onCheckedChange={({ checked }) => setPluginActive(plugin, checked)}
+								data-testid="plugin-switch-{plugin.id}"
+							>
+								<Switch.HiddenInput />
+								<Switch.Label class="sr-only">Enable {plugin.name}</Switch.Label>
+								<Switch.Control><Switch.Thumb /></Switch.Control>
+							</Switch>
 						</div>
 					</div>
 
-					{#if plugin.installed && plugin.id === 'layout'}
+					{#if plugin.id === 'daily-quote' && !quoteURL.trim()}
+						<p
+							class="text-surface-500-400 border-surface-300-700 border-t px-5 py-3 text-xs sm:px-6"
+						>
+							Add a quote server URL below before activating this plugin.
+						</p>
+					{/if}
+
+					{#if plugin.id === 'layout'}
 						<form
-							class="border-surface-300-700 flex flex-wrap items-end gap-3 border-t pt-4"
+							class="border-surface-300-700 flex flex-wrap items-end gap-3 border-t p-5 sm:p-6"
 							onsubmit={(event) => {
 								event.preventDefault();
 								void saveSettings(plugin.id, { position: layoutPosition, items: layoutItems });
 							}}
 						>
+							<div class="w-full">
+								<h3 class="font-semibold">Screen arrangement</h3>
+								<p class="text-surface-500-400 mt-1 text-xs">
+									Choose a ready-made layout or position each element yourself.
+								</p>
+							</div>
 							<label class="flex min-w-48 flex-1 flex-col gap-1 text-sm">
 								<span>Overlay arrangement</span>
 								<select class="select" bind:value={layoutPosition}>
@@ -466,9 +522,9 @@
 						</form>
 					{/if}
 
-					{#if plugin.installed && plugin.id === 'daily-quote'}
+					{#if plugin.id === 'daily-quote'}
 						<form
-							class="border-surface-300-700 grid gap-3 border-t pt-4 md:grid-cols-2"
+							class="border-surface-300-700 grid gap-4 border-t p-5 sm:p-6 md:grid-cols-2"
 							onsubmit={(event) => {
 								event.preventDefault();
 								void saveSettings(plugin.id, {
@@ -482,6 +538,12 @@
 								});
 							}}
 						>
+							<div class="md:col-span-2">
+								<h3 class="font-semibold">Daily quote</h3>
+								<p class="text-surface-500-400 mt-1 text-xs">
+									Connect a text or JSON endpoint and style the quote on your frame.
+								</p>
+							</div>
 							<label class="flex flex-col gap-1 text-sm md:col-span-2">
 								<span>Quote server URL</span>
 								<input
@@ -564,8 +626,14 @@
 						</form>
 					{/if}
 
-					{#if plugin.installed && plugin.id === 'temperature-history'}
-						<div class="border-surface-300-700 space-y-4 border-t pt-4">
+					{#if plugin.id === 'temperature-history'}
+						<div class="border-surface-300-700 space-y-4 border-t p-5 sm:p-6">
+							<div>
+								<h3 class="font-semibold">Temperature history</h3>
+								<p class="text-surface-500-400 mt-1 text-xs">
+									Compare temperatures from your sensors and the internet over time.
+								</p>
+							</div>
 							<form
 								class="flex flex-wrap items-end gap-3"
 								onsubmit={(event) => {
