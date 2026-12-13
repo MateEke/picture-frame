@@ -64,4 +64,5 @@ Thumbs.db
 # Uploaded images — local content, not part of the repo.
 # Leading slash anchors to repo root so it does NOT match web/src/routes/admin/images.
 /images/
+/temperature-history.jsonl
 web/openapi-ts-error-*.log

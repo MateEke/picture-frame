@@ -33,6 +33,7 @@ type Config struct {
 	Library          LibraryConfig   `toml:"library"`
 	Sensors          []SensorConfig  `toml:"sensor"`
 	Weather          WeatherConfig   `toml:"weather"`
+	Plugins          PluginsConfig   `toml:"plugins"`
 	Mqtt             MqttConfig      `toml:"mqtt"`
 	WiFi             WiFiConfig      `toml:"wifi"`
 	Auth             AuthConfig      `toml:"auth"`
@@ -209,6 +210,50 @@ type WeatherConfig struct {
 	Units         string   `toml:"units"` // "standard" | "metric" | "imperial"; default "metric"
 }
 
+// PluginsConfig stores lifecycle and settings for the bundled extensions.
+type PluginsConfig struct {
+	Layout  LayoutPluginConfig  `toml:"layout"`
+	Quote   QuotePluginConfig   `toml:"daily_quote"`
+	History HistoryPluginConfig `toml:"temperature_history"`
+}
+
+type LayoutPluginConfig struct {
+	Installed bool              `toml:"installed"`
+	Enabled   bool              `toml:"enabled"`
+	Position  string            `toml:"position"`
+	Items     LayoutItemsConfig `toml:"items"`
+}
+
+type ElementPosition struct {
+	X int `toml:"x" json:"x"`
+	Y int `toml:"y" json:"y"`
+}
+
+type LayoutItemsConfig struct {
+	Clock    ElementPosition `toml:"clock" json:"clock"`
+	Readings ElementPosition `toml:"readings" json:"readings"`
+	Chart    ElementPosition `toml:"chart" json:"chart"`
+}
+
+type QuotePluginConfig struct {
+	Installed  bool            `toml:"installed"`
+	Enabled    bool            `toml:"enabled"`
+	URL        string          `toml:"url"`
+	JSONPath   string          `toml:"json_path"`
+	Refresh    Duration        `toml:"refresh"`
+	FontFamily string          `toml:"font_family"`
+	Color      string          `toml:"color"`
+	FontSize   float64         `toml:"font_size"`
+	Position   ElementPosition `toml:"position"`
+}
+
+type HistoryPluginConfig struct {
+	Installed     bool `toml:"installed"`
+	Enabled       bool `toml:"enabled"`
+	ShowOnFrame   bool `toml:"show_on_frame"`
+	RetentionDays int  `toml:"retention_days"`
+}
+
 // Duration is a time.Duration that marshals to/from a TOML string (e.g. "20m").
 type Duration struct{ time.Duration }
 
@@ -250,6 +295,24 @@ func defaults() Config {
 			PollInterval:  Duration{10 * time.Minute},
 			RetryInterval: Duration{30 * time.Second},
 			Units:         "metric",
+		},
+		Plugins: PluginsConfig{
+			Layout: LayoutPluginConfig{
+				Position: "bottom",
+				Items: LayoutItemsConfig{
+					Clock:    ElementPosition{X: 15, Y: 75},
+					Readings: ElementPosition{X: 78, Y: 75},
+					Chart:    ElementPosition{X: 85, Y: 15},
+				},
+			},
+			Quote: QuotePluginConfig{
+				Refresh:    Duration{6 * time.Hour},
+				FontFamily: "sans",
+				Color:      "#fff8f0",
+				FontSize:   1.25,
+				Position:   ElementPosition{X: 50, Y: 86},
+			},
+			History: HistoryPluginConfig{RetentionDays: 7},
 		},
 		Mqtt: MqttConfig{
 			ClientID: "picture-frame",
@@ -304,8 +367,36 @@ func (c *Config) Normalize() {
 		&c.Mqtt.Bridge.NodeID,
 		&c.Mqtt.Bridge.BaseTopic,
 		&c.Mqtt.Bridge.DiscoveryPrefix,
+		&c.Plugins.Quote.URL,
+		&c.Plugins.Quote.JSONPath,
+		&c.Plugins.Quote.FontFamily,
+		&c.Plugins.Quote.Color,
 	} {
 		*s = strings.TrimSpace(*s)
+	}
+	if c.Plugins.Layout.Position == "" {
+		c.Plugins.Layout.Position = def.Plugins.Layout.Position
+	}
+	if c.Plugins.Layout.Items == (LayoutItemsConfig{}) {
+		c.Plugins.Layout.Items = def.Plugins.Layout.Items
+	}
+	if c.Plugins.Quote.FontFamily == "" {
+		c.Plugins.Quote.FontFamily = def.Plugins.Quote.FontFamily
+		if c.Plugins.Quote.Position == (ElementPosition{}) {
+			c.Plugins.Quote.Position = def.Plugins.Quote.Position
+		}
+	}
+	if c.Plugins.Quote.Color == "" {
+		c.Plugins.Quote.Color = def.Plugins.Quote.Color
+	}
+	if c.Plugins.Quote.FontSize <= 0 {
+		c.Plugins.Quote.FontSize = def.Plugins.Quote.FontSize
+	}
+	if c.Plugins.Quote.Refresh.Duration <= 0 {
+		c.Plugins.Quote.Refresh = def.Plugins.Quote.Refresh
+	}
+	if c.Plugins.History.RetentionDays <= 0 {
+		c.Plugins.History.RetentionDays = def.Plugins.History.RetentionDays
 	}
 }
 

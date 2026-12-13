@@ -39,6 +39,8 @@ W driving an HD screen, and written in Go and Svelte.
   lets Home Assistant control the frame.
 - **Live overlay:** a localized clock and date, weather (OpenWeatherMap), and live Bluetooth or
   MQTT sensor readings, captioned in your own words.
+- **Plugins:** enable reviewed, bundled extensions for display layouts, server-sourced daily quotes,
+  and locally stored temperature history with configurable comparison charts.
 - **Built-in Wi-Fi management:** including a self-hosted access-point fallback with a captive portal
   when no known network is in range.
 - **Local-first:** runs entirely on your LAN with no cloud account. The only things that reach the

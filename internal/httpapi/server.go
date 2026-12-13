@@ -21,6 +21,7 @@ import (
 	"github.com/MateEke/picture-frame/internal/display"
 	"github.com/MateEke/picture-frame/internal/hostmetrics"
 	"github.com/MateEke/picture-frame/internal/library"
+	"github.com/MateEke/picture-frame/internal/plugins"
 	"github.com/MateEke/picture-frame/internal/power"
 	"github.com/MateEke/picture-frame/internal/state"
 	"github.com/MateEke/picture-frame/web"
@@ -121,6 +122,7 @@ type Config struct {
 	Restart       func() error      // nil in dev/tests; triggers an in-place re-exec.
 	HostMetrics   HostMetricsReader // nil in tests; supplies Pi telemetry for the system card
 	Power         PowerController   // nil in tests; reboots or powers off the host
+	History       *plugins.History  // nil when temperature history is not wired
 }
 
 // HostMetricsReader supplies Pi telemetry for the dashboard system card.
@@ -158,6 +160,7 @@ type server struct {
 	weatherActive bool
 	hostMetrics   HostMetricsReader
 	power         PowerController
+	history       *plugins.History
 	auth          *auth.Authenticator
 	authMu        sync.Mutex // serializes bcrypt work; see checkPasswordGated
 
@@ -205,6 +208,7 @@ func NewServer(cfg Config) http.Handler {
 		weatherActive: cfg.WeatherActive,
 		hostMetrics:   cfg.HostMetrics,
 		power:         cfg.Power,
+		history:       cfg.History,
 		auth:          auth.New(),
 		store:         cfg.Store,
 		running:       cfg.RunningConfig,
@@ -255,6 +259,7 @@ func (s *server) registerRoutes(api huma.API) {
 	s.registerHealthRoutes(api)
 	s.registerSSERoutes(api)
 	s.registerConfigRoutes(api)
+	s.registerPluginRoutes(api)
 	s.registerDeviceRoutes(api)
 	s.registerSystemInfoRoutes(api)
 	s.registerPowerRoutes(api)

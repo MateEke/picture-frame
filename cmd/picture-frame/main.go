@@ -25,6 +25,7 @@ import (
 	"github.com/MateEke/picture-frame/internal/library"
 	libadapter "github.com/MateEke/picture-frame/internal/library/adapter"
 	"github.com/MateEke/picture-frame/internal/mqtt"
+	"github.com/MateEke/picture-frame/internal/plugins"
 	"github.com/MateEke/picture-frame/internal/sensors"
 	"github.com/MateEke/picture-frame/internal/slideplan"
 	"github.com/MateEke/picture-frame/internal/slideshow"
@@ -51,6 +52,7 @@ func run() error {
 	overridesPath := flag.String("overrides", "runtime-overrides.toml", "path to runtime overrides file")
 	screenStatePath := flag.String("screen-state", "screen-state", "path to the persisted manual screen on/off state")
 	scheduleStatePath := flag.String("schedule-state", "schedule-state", "path to the persisted screen schedule progress")
+	historyPath := flag.String("history", "temperature-history.jsonl", "path to persisted temperature history")
 	healthCheck := flag.Bool("health-check", false, "run a startup self-test and exit (the updater's pre-flight)")
 	hashPW := flag.Bool("hash-password", false, "read a password from stdin, print its bcrypt hash, and exit (used by install.sh)")
 	flag.Parse()
@@ -194,6 +196,16 @@ func run() error {
 	}
 
 	store := config.NewStore(*cfg, *overridesPath)
+	history, err := plugins.NewHistory(
+		*historyPath,
+		log,
+		cfg.Plugins.History.RetentionDays,
+		cfg.Plugins.History.Installed && cfg.Plugins.History.Enabled,
+	)
+	if err != nil {
+		return fmt.Errorf("init temperature history: %w", err)
+	}
+	go history.Run(ctx, bus)
 
 	wifiMgr, err := buildWiFiManager(ctx, log, cfg, production, store)
 	if err != nil {
@@ -225,11 +237,16 @@ func run() error {
 
 	sources := buildSources(log, cfg, mqttHub)
 	roles := config.SensorRoles(cfg.Sensors)
+	sensorTypes := make(map[string]string, len(cfg.Sensors))
+	for _, sensor := range cfg.Sensors {
+		sensorTypes[sensor.ID] = sensor.Type
+	}
 	registry := sensors.NewRegistry(log, sources, func(reading sensors.Reading) {
 		bus.Publish(state.Event{
 			Kind: state.KindSensor,
 			Payload: state.SensorPayload{
 				DeviceID:  reading.DeviceID,
+				Source:    sensorTypes[reading.DeviceID],
 				Role:      roles[reading.DeviceID],
 				Kind:      string(reading.Kind),
 				Value:     reading.Value,
@@ -276,6 +293,7 @@ func run() error {
 			Restart:       restartFn,
 			HostMetrics:   hostReader,
 			Power:         powerMgr,
+			History:       history,
 		}),
 	}
 

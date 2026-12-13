@@ -32,6 +32,7 @@ func copyTier1(dst *config.Config, src config.Config) {
 	dst.Display.Rotation = src.Display.Rotation // applied live via Rotator.Set
 	dst.Display.Labels = src.Display.Labels
 	dst.Display.Schedule = src.Display.Schedule
+	dst.Plugins = src.Plugins
 	dst.Slideshow.Interval = src.Slideshow.Interval
 	dst.Slideshow.Randomize = src.Slideshow.Randomize
 	dst.Slideshow.SplitScreen = src.Slideshow.SplitScreen // slideshow.SetSplitConfig
@@ -184,8 +185,12 @@ func (s *server) handlePutConfig(input *putConfigInput) (*putConfigOutput, error
 	applyTier1ToRunning(&s.running, newCfg)
 	running := s.running
 	s.mu.Unlock()
+	runtimeErr := s.applyPluginRuntimeState()
 
 	s.bus.Publish(state.Event{Kind: state.KindKiosk, Payload: KioskEventPayload(newCfg, s.weatherActive)})
+	if runtimeErr != nil {
+		return nil, huma.Error500InternalServerError("configuration saved but history storage could not be updated: " + runtimeErr.Error())
+	}
 
 	return &putConfigOutput{Body: PutConfigResponseBody{
 		RestartPending: needsRestart(running, newCfg),

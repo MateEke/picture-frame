@@ -12,6 +12,24 @@ import (
 
 func TestKioskEventPayload(t *testing.T) {
 	cfg := fullTestConfig() // locale en-US, inside+outside temp sensors
+	cfg.Plugins.Layout = config.LayoutPluginConfig{
+		Installed: true,
+		Enabled:   true,
+		Position:  "custom",
+		Items: config.LayoutItemsConfig{
+			Clock:    config.ElementPosition{X: 10, Y: 20},
+			Readings: config.ElementPosition{X: 80, Y: 70},
+			Chart:    config.ElementPosition{X: 90, Y: 10},
+		},
+	}
+	cfg.Plugins.Quote = config.QuotePluginConfig{
+		Installed:  true,
+		Enabled:    true,
+		FontFamily: "serif",
+		Color:      "#123456",
+		FontSize:   2,
+		Position:   config.ElementPosition{X: 35, Y: 85},
+	}
 	got := KioskEventPayload(cfg, true)
 
 	if got.Locale != "en-US" {
@@ -33,6 +51,12 @@ func TestKioskEventPayload(t *testing.T) {
 	wantLabels := state.KioskLabels{Outside: "Kint", Inside: "Bent", Humidity: "Pára"}
 	if got.Labels != wantLabels {
 		t.Errorf("labels: got %+v, want %+v", got.Labels, wantLabels)
+	}
+	if got.Layout != "custom" || got.LayoutItems.Clock != (state.KioskPosition{X: 10, Y: 20}) ||
+		got.LayoutItems.Readings != (state.KioskPosition{X: 80, Y: 70}) ||
+		got.QuoteStyle.FontFamily != "serif" || got.QuoteStyle.Color != "#123456" ||
+		got.QuoteStyle.Position != (state.KioskPosition{X: 35, Y: 85}) {
+		t.Errorf("plugin kiosk settings: layout=%q items=%+v quote=%+v", got.Layout, got.LayoutItems, got.QuoteStyle)
 	}
 
 	if KioskEventPayload(cfg, false).Weather {
@@ -361,6 +385,23 @@ func TestApplyDTOMqttPasswordUpdated(t *testing.T) {
 
 func TestApplyDTORoundTrip(t *testing.T) {
 	current := fullTestConfig()
+	current.Plugins.History.ShowOnFrame = true
+	current.Plugins.Layout = config.LayoutPluginConfig{
+		Installed: true,
+		Enabled:   true,
+		Position:  "custom",
+		Items: config.LayoutItemsConfig{
+			Clock:    config.ElementPosition{X: 12, Y: 25},
+			Readings: config.ElementPosition{X: 72, Y: 75},
+			Chart:    config.ElementPosition{X: 90, Y: 20},
+		},
+	}
+	current.Plugins.Quote = config.QuotePluginConfig{
+		FontFamily: "monospace",
+		Color:      "#abcdef",
+		FontSize:   2.25,
+		Position:   config.ElementPosition{X: 45, Y: 80},
+	}
 	dto := toDTO(current)
 	// Provide secrets explicitly so they survive the round-trip.
 	dto.Weather.APIKey = current.Weather.APIKey
@@ -398,6 +439,16 @@ func TestApplyDTORoundTrip(t *testing.T) {
 	if out.Display.Schedule != current.Display.Schedule {
 		t.Errorf("display.schedule: got %+v, want %+v", out.Display.Schedule, current.Display.Schedule)
 	}
+	if out.Plugins.History.ShowOnFrame != current.Plugins.History.ShowOnFrame {
+		t.Errorf("plugins.temperature_history.show_on_frame: got %v, want %v", out.Plugins.History.ShowOnFrame, current.Plugins.History.ShowOnFrame)
+	}
+	if out.Plugins.Layout.Items != current.Plugins.Layout.Items ||
+		out.Plugins.Quote.FontFamily != current.Plugins.Quote.FontFamily ||
+		out.Plugins.Quote.Color != current.Plugins.Quote.Color ||
+		out.Plugins.Quote.FontSize != current.Plugins.Quote.FontSize ||
+		out.Plugins.Quote.Position != current.Plugins.Quote.Position {
+		t.Errorf("plugin customization did not round-trip: layout=%+v quote=%+v", out.Plugins.Layout, out.Plugins.Quote)
+	}
 	if out.Weather.Lat != current.Weather.Lat {
 		t.Errorf("lat: got %v, want %v", out.Weather.Lat, current.Weather.Lat)
 	}
@@ -406,6 +457,48 @@ func TestApplyDTORoundTrip(t *testing.T) {
 	}
 	if len(out.Sensors) != len(current.Sensors) {
 		t.Errorf("sensors len: got %d, want %d", len(out.Sensors), len(current.Sensors))
+	}
+}
+
+func TestApplyDTOPreservesAbsentTemperatureChartOption(t *testing.T) {
+	current := fullTestConfig()
+	current.Plugins.History.ShowOnFrame = true
+	dto := toDTO(current)
+	dto.Plugins.History.ShowOnFrame = nil
+
+	out, err := applyDTO(dto, current)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !out.Plugins.History.ShowOnFrame {
+		t.Fatal("an older client cleared the frame chart setting")
+	}
+}
+
+func TestApplyDTOPreservesAbsentLayoutAndQuoteStyle(t *testing.T) {
+	current := fullTestConfig()
+	current.Plugins.Layout.Items.Clock = config.ElementPosition{X: 24, Y: 31}
+	current.Plugins.Quote.FontFamily = "serif"
+	current.Plugins.Quote.Color = "#112233"
+	current.Plugins.Quote.FontSize = 2.5
+	current.Plugins.Quote.Position = config.ElementPosition{X: 55, Y: 88}
+	dto := toDTO(current)
+	dto.Plugins.Layout.Items = nil
+	dto.Plugins.Quote.FontFamily = nil
+	dto.Plugins.Quote.Color = nil
+	dto.Plugins.Quote.FontSize = nil
+	dto.Plugins.Quote.Position = nil
+
+	out, err := applyDTO(dto, current)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if out.Plugins.Layout.Items.Clock != current.Plugins.Layout.Items.Clock ||
+		out.Plugins.Quote.FontFamily != current.Plugins.Quote.FontFamily ||
+		out.Plugins.Quote.Color != current.Plugins.Quote.Color ||
+		out.Plugins.Quote.FontSize != current.Plugins.Quote.FontSize ||
+		out.Plugins.Quote.Position != current.Plugins.Quote.Position {
+		t.Fatal("older client cleared plugin layout or quote style settings")
 	}
 }
 

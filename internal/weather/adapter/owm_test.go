@@ -50,11 +50,15 @@ func TestFetchHonorsUnits(t *testing.T) {
 	o := NewOWM("k", 0, 0, "imperial")
 	o.baseURL = srv.URL
 
-	if _, err := o.Fetch(context.Background()); err != nil {
+	got, err := o.Fetch(context.Background())
+	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
 	if !strings.Contains(gotQuery, "units=imperial") {
 		t.Errorf("query %q missing units=imperial", gotQuery)
+	}
+	if got.Units != "imperial" {
+		t.Errorf("payload units = %q, want imperial", got.Units)
 	}
 }
 

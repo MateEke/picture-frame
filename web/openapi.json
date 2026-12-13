@@ -114,6 +114,9 @@
           "mqtt": {
             "$ref": "#/components/schemas/MqttDTO"
           },
+          "plugins": {
+            "$ref": "#/components/schemas/PluginsDTO"
+          },
           "sensors": {
             "items": {
               "$ref": "#/components/schemas/SensorDTO"
@@ -268,6 +271,9 @@
           },
           "mqtt": {
             "$ref": "#/components/schemas/MqttDTO"
+          },
+          "plugins": {
+            "$ref": "#/components/schemas/PluginsDTO"
           },
           "restart_pending": {
             "type": "boolean"
@@ -439,6 +445,24 @@
         ],
         "type": "object"
       },
+      "ElementPosition": {
+        "additionalProperties": false,
+        "properties": {
+          "x": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "y": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "x",
+          "y"
+        ],
+        "type": "object"
+      },
       "ErrorDetail": {
         "additionalProperties": false,
         "properties": {
@@ -518,6 +542,32 @@
             "type": "string"
           }
         },
+        "type": "object"
+      },
+      "HistoryPluginDTO": {
+        "additionalProperties": false,
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "installed": {
+            "type": "boolean"
+          },
+          "retention_days": {
+            "format": "int64",
+            "maximum": 30,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "show_on_frame": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "retention_days",
+          "installed",
+          "enabled"
+        ],
         "type": "object"
       },
       "ImageItem": {
@@ -628,17 +678,53 @@
         ],
         "type": "object"
       },
+      "KioskLayoutItems": {
+        "additionalProperties": false,
+        "properties": {
+          "chart": {
+            "$ref": "#/components/schemas/KioskPosition"
+          },
+          "clock": {
+            "$ref": "#/components/schemas/KioskPosition"
+          },
+          "readings": {
+            "$ref": "#/components/schemas/KioskPosition"
+          }
+        },
+        "required": [
+          "clock",
+          "readings",
+          "chart"
+        ],
+        "type": "object"
+      },
       "KioskPayload": {
         "additionalProperties": false,
         "properties": {
+          "daily_quote": {
+            "type": "boolean"
+          },
           "hide_clock_date": {
             "type": "boolean"
           },
           "labels": {
             "$ref": "#/components/schemas/KioskLabels"
           },
+          "layout": {
+            "type": "string"
+          },
+          "layout_items": {
+            "$ref": "#/components/schemas/KioskLayoutItems"
+          },
           "locale": {
             "type": "string"
+          },
+          "quote_refresh_seconds": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "quote_style": {
+            "$ref": "#/components/schemas/KioskQuoteStyle"
           },
           "sensors": {
             "items": {
@@ -648,6 +734,9 @@
               "array",
               "null"
             ]
+          },
+          "temperature_chart": {
+            "type": "boolean"
           },
           "timezone": {
             "type": "string"
@@ -666,7 +755,105 @@
           "timezone",
           "sensors",
           "weather",
-          "labels"
+          "labels",
+          "layout",
+          "layout_items",
+          "daily_quote",
+          "quote_refresh_seconds",
+          "quote_style",
+          "temperature_chart"
+        ],
+        "type": "object"
+      },
+      "KioskPosition": {
+        "additionalProperties": false,
+        "properties": {
+          "x": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "y": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "x",
+          "y"
+        ],
+        "type": "object"
+      },
+      "KioskQuoteStyle": {
+        "additionalProperties": false,
+        "properties": {
+          "color": {
+            "type": "string"
+          },
+          "font_family": {
+            "type": "string"
+          },
+          "font_size": {
+            "format": "double",
+            "type": "number"
+          },
+          "position": {
+            "$ref": "#/components/schemas/KioskPosition"
+          }
+        },
+        "required": [
+          "font_family",
+          "color",
+          "font_size",
+          "position"
+        ],
+        "type": "object"
+      },
+      "LayoutItemsConfig": {
+        "additionalProperties": false,
+        "properties": {
+          "chart": {
+            "$ref": "#/components/schemas/ElementPosition"
+          },
+          "clock": {
+            "$ref": "#/components/schemas/ElementPosition"
+          },
+          "readings": {
+            "$ref": "#/components/schemas/ElementPosition"
+          }
+        },
+        "required": [
+          "clock",
+          "readings",
+          "chart"
+        ],
+        "type": "object"
+      },
+      "LayoutPluginDTO": {
+        "additionalProperties": false,
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "installed": {
+            "type": "boolean"
+          },
+          "items": {
+            "$ref": "#/components/schemas/LayoutItemsConfig"
+          },
+          "position": {
+            "enum": [
+              "bottom",
+              "top",
+              "left",
+              "custom"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "position",
+          "installed",
+          "enabled"
         ],
         "type": "object"
       },
@@ -870,6 +1057,159 @@
         "additionalProperties": false,
         "type": "object"
       },
+      "PluginDTO": {
+        "additionalProperties": false,
+        "properties": {
+          "category": {
+            "type": "string"
+          },
+          "color": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "font_family": {
+            "type": "string"
+          },
+          "font_size": {
+            "format": "double",
+            "type": "number"
+          },
+          "id": {
+            "type": "string"
+          },
+          "installed": {
+            "type": "boolean"
+          },
+          "items": {
+            "$ref": "#/components/schemas/LayoutItemsConfig"
+          },
+          "json_path": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "position": {
+            "type": "string"
+          },
+          "quote_position": {
+            "$ref": "#/components/schemas/ElementPosition"
+          },
+          "refresh": {
+            "type": "string"
+          },
+          "retention_days": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "show_on_frame": {
+            "type": "boolean"
+          },
+          "url": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "category",
+          "description",
+          "installed",
+          "enabled"
+        ],
+        "type": "object"
+      },
+      "PluginSettingsDTO": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/PluginSettingsDTO.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "color": {
+            "pattern": "^#[0-9a-fA-F]{6}$",
+            "type": "string"
+          },
+          "font_family": {
+            "enum": [
+              "sans",
+              "serif",
+              "monospace"
+            ],
+            "type": "string"
+          },
+          "font_size": {
+            "format": "double",
+            "maximum": 4,
+            "minimum": 0.75,
+            "type": "number"
+          },
+          "items": {
+            "$ref": "#/components/schemas/LayoutItemsConfig"
+          },
+          "json_path": {
+            "type": "string"
+          },
+          "position": {
+            "enum": [
+              "bottom",
+              "top",
+              "left",
+              "custom"
+            ],
+            "type": "string"
+          },
+          "quote_position": {
+            "$ref": "#/components/schemas/ElementPosition"
+          },
+          "refresh": {
+            "type": "string"
+          },
+          "retention_days": {
+            "format": "int64",
+            "maximum": 30,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "show_on_frame": {
+            "type": "boolean"
+          },
+          "url": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "PluginsDTO": {
+        "additionalProperties": false,
+        "properties": {
+          "daily_quote": {
+            "$ref": "#/components/schemas/QuotePluginDTO"
+          },
+          "layout": {
+            "$ref": "#/components/schemas/LayoutPluginDTO"
+          },
+          "temperature_history": {
+            "$ref": "#/components/schemas/HistoryPluginDTO"
+          }
+        },
+        "required": [
+          "layout",
+          "daily_quote",
+          "temperature_history"
+        ],
+        "type": "object"
+      },
       "PutConfigResponseBody": {
         "additionalProperties": false,
         "properties": {
@@ -891,8 +1231,97 @@
         ],
         "type": "object"
       },
+      "QuoteOutputBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/QuoteOutputBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "type": "object"
+      },
+      "QuotePluginDTO": {
+        "additionalProperties": false,
+        "properties": {
+          "color": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "font_family": {
+            "type": "string"
+          },
+          "font_size": {
+            "format": "double",
+            "type": "number"
+          },
+          "installed": {
+            "type": "boolean"
+          },
+          "json_path": {
+            "type": "string"
+          },
+          "quote_position": {
+            "$ref": "#/components/schemas/ElementPosition"
+          },
+          "refresh": {
+            "description": "Refresh interval, e.g. 6h",
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "url",
+          "json_path",
+          "refresh",
+          "installed",
+          "enabled"
+        ],
+        "type": "object"
+      },
       "ReadyEvent": {
         "additionalProperties": false,
+        "type": "object"
+      },
+      "Sample": {
+        "additionalProperties": false,
+        "properties": {
+          "label": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          },
+          "timestamp": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "value": {
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "required": [
+          "timestamp",
+          "source",
+          "label",
+          "value"
+        ],
         "type": "object"
       },
       "ScheduleDTO": {
@@ -1064,6 +1493,9 @@
             "type": "string"
           },
           "role": {
+            "type": "string"
+          },
+          "source": {
             "type": "string"
           },
           "timestamp": {
@@ -1485,6 +1917,9 @@
           "temp": {
             "format": "double",
             "type": "number"
+          },
+          "units": {
+            "type": "string"
           }
         },
         "required": [
@@ -2093,6 +2528,232 @@
           }
         },
         "summary": "Trigger a remote library sync"
+      }
+    },
+    "/api/plugins": {
+      "get": {
+        "operationId": "get-plugins",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PluginDTO"
+                  },
+                  "type": [
+                    "array",
+                    "null"
+                  ]
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "List bundled plugins and their settings"
+      }
+    },
+    "/api/plugins/daily-quote/quote": {
+      "get": {
+        "operationId": "get-daily-quote",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuoteOutputBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Fetch the currently configured daily quote"
+      }
+    },
+    "/api/plugins/temperature-history/history": {
+      "get": {
+        "operationId": "get-temperature-history",
+        "parameters": [
+          {
+            "explode": false,
+            "in": "query",
+            "name": "hours",
+            "schema": {
+              "format": "int64",
+              "maximum": 720,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "explode": false,
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "format": "int64",
+              "maximum": 120,
+              "minimum": 0,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Sample"
+                  },
+                  "type": [
+                    "array",
+                    "null"
+                  ]
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Get historical temperature samples"
+      }
+    },
+    "/api/plugins/{pluginID}": {
+      "put": {
+        "operationId": "update-plugin-settings",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pluginID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PluginSettingsDTO"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PluginDTO"
+                  },
+                  "type": [
+                    "array",
+                    "null"
+                  ]
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Update a bundled plugin's settings"
+      }
+    },
+    "/api/plugins/{pluginID}/{action}": {
+      "post": {
+        "operationId": "manage-plugin",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pluginID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "action",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PluginDTO"
+                  },
+                  "type": [
+                    "array",
+                    "null"
+                  ]
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Install, uninstall, enable or disable a bundled plugin"
       }
     },
     "/api/screen": {

@@ -956,3 +956,85 @@ on_at = "07:00"
 		t.Errorf("schedule: got %+v, want %+v", cfg.Display.Schedule, want)
 	}
 }
+
+func TestPluginConfigLoadsAndValidates(t *testing.T) {
+	dir := t.TempDir()
+	path := write(t, dir, "config.toml", `
+[plugins.layout]
+installed = true
+enabled = true
+position = "left"
+items.clock.x = 12
+items.clock.y = 25
+items.readings.x = 80
+items.readings.y = 75
+items.chart.x = 90
+items.chart.y = 15
+
+[plugins.daily_quote]
+installed = true
+enabled = true
+url = "https://quotes.example/api"
+json_path = "data.quote"
+refresh = "2h"
+font_family = "serif"
+color = "#224466"
+font_size = 2.5
+position.x = 40
+position.y = 90
+
+[plugins.temperature_history]
+installed = true
+enabled = true
+show_on_frame = true
+retention_days = 14
+`)
+	cfg, err := config.Load(path, filepath.Join(dir, "overrides.toml"))
+	if err != nil {
+		t.Fatalf("load plugin config: %v", err)
+	}
+	if err := cfg.Validate(); err != nil {
+		t.Fatalf("validate plugin config: %v", err)
+	}
+	if cfg.Plugins.Layout.Position != "left" || cfg.Plugins.Quote.Refresh.Duration != 2*time.Hour ||
+		cfg.Plugins.History.RetentionDays != 14 || !cfg.Plugins.History.Enabled || !cfg.Plugins.History.ShowOnFrame ||
+		cfg.Plugins.Layout.Items.Clock.X != 12 || cfg.Plugins.Layout.Items.Chart.Y != 15 ||
+		cfg.Plugins.Quote.FontFamily != "serif" || cfg.Plugins.Quote.Color != "#224466" ||
+		cfg.Plugins.Quote.FontSize != 2.5 || cfg.Plugins.Quote.Position.Y != 90 {
+		t.Fatalf("plugin config was not loaded: %+v", cfg.Plugins)
+	}
+}
+
+func TestPluginConfigAllowsEncodedRSS2JSONURL(t *testing.T) {
+	cfg, err := config.Load("/missing/config.toml", "/missing/overrides.toml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg.Plugins.Quote = config.QuotePluginConfig{
+		Installed: true,
+		Enabled:   true,
+		URL:       "https://api.rss2json.com/v1/api.json?rss_url=https://www.biblegateway.com/votd/get/?format=atom%26version=NVI",
+		JSONPath:  "items.0.description",
+		Refresh:   config.Duration{Duration: time.Hour},
+	}
+	cfg.Normalize()
+	if err := cfg.Validate(); err != nil {
+		t.Fatalf("validate RSS2JSON quote config: %v", err)
+	}
+}
+
+func TestPluginConfigRejectsUnsafeOrInvalidSettings(t *testing.T) {
+	cfg, err := config.Load("/missing/config.toml", "/missing/overrides.toml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg.Plugins.Quote = config.QuotePluginConfig{
+		Installed: true,
+		Enabled:   true,
+		URL:       "file:///etc/passwd",
+		Refresh:   config.Duration{Duration: time.Hour},
+	}
+	if err := cfg.Validate(); err == nil {
+		t.Fatal("expected non-HTTP quote URL to be rejected")
+	}
+}

@@ -29,6 +29,7 @@ type ConfigDTO struct {
 	Library          LibraryDTO   `json:"library"`
 	Sensors          []SensorDTO  `json:"sensors"`
 	Weather          WeatherDTO   `json:"weather"`
+	Plugins          *PluginsDTO  `json:"plugins,omitempty"`
 	Mqtt             MqttDTO      `json:"mqtt"`
 	Updater          UpdaterDTO   `json:"updater"`
 }
@@ -88,6 +89,40 @@ type KioskLabelsDTO struct {
 	Outside  string `json:"outside" doc:"Caption under the outside reading; empty hides it"`
 	Inside   string `json:"inside" doc:"Caption under the inside reading; empty hides it"`
 	Humidity string `json:"humidity" doc:"Caption under the humidity reading; empty hides it"`
+}
+
+type PluginsDTO struct {
+	Layout  LayoutPluginDTO  `json:"layout"`
+	Quote   QuotePluginDTO   `json:"daily_quote"`
+	History HistoryPluginDTO `json:"temperature_history"`
+}
+
+type PluginLifecycleDTO struct {
+	Installed bool `json:"installed"`
+	Enabled   bool `json:"enabled"`
+}
+
+type LayoutPluginDTO struct {
+	PluginLifecycleDTO
+	Position string                    `json:"position" enum:"bottom,top,left,custom"`
+	Items    *config.LayoutItemsConfig `json:"items,omitempty"`
+}
+
+type QuotePluginDTO struct {
+	PluginLifecycleDTO
+	URL        string                  `json:"url"`
+	JSONPath   string                  `json:"json_path"`
+	Refresh    string                  `json:"refresh" doc:"Refresh interval, e.g. 6h"`
+	FontFamily *string                 `json:"font_family,omitempty"`
+	Color      *string                 `json:"color,omitempty"`
+	FontSize   *float64                `json:"font_size,omitempty"`
+	Position   *config.ElementPosition `json:"quote_position,omitempty"`
+}
+
+type HistoryPluginDTO struct {
+	PluginLifecycleDTO
+	RetentionDays int   `json:"retention_days" minimum:"1" maximum:"30"`
+	ShowOnFrame   *bool `json:"show_on_frame,omitempty"`
 }
 
 // The label conversions live together so a new label field is added here, not
@@ -230,6 +265,28 @@ func toDTO(cfg config.Config) ConfigDTO {
 			RetryInterval: durString(cfg.Weather.RetryInterval.Duration),
 			Units:         cfg.Weather.Units,
 		},
+		Plugins: &PluginsDTO{
+			Layout: LayoutPluginDTO{
+				PluginLifecycleDTO: PluginLifecycleDTO{Installed: cfg.Plugins.Layout.Installed, Enabled: cfg.Plugins.Layout.Enabled},
+				Position:           cfg.Plugins.Layout.Position,
+				Items:              layoutItemsPointer(cfg.Plugins.Layout.Items),
+			},
+			Quote: QuotePluginDTO{
+				PluginLifecycleDTO: PluginLifecycleDTO{Installed: cfg.Plugins.Quote.Installed, Enabled: cfg.Plugins.Quote.Enabled},
+				URL:                cfg.Plugins.Quote.URL,
+				JSONPath:           cfg.Plugins.Quote.JSONPath,
+				Refresh:            durString(cfg.Plugins.Quote.Refresh.Duration),
+				FontFamily:         stringPointer(cfg.Plugins.Quote.FontFamily),
+				Color:              stringPointer(cfg.Plugins.Quote.Color),
+				FontSize:           floatPointer(cfg.Plugins.Quote.FontSize),
+				Position:           positionPointer(cfg.Plugins.Quote.Position),
+			},
+			History: HistoryPluginDTO{
+				PluginLifecycleDTO: PluginLifecycleDTO{Installed: cfg.Plugins.History.Installed, Enabled: cfg.Plugins.History.Enabled},
+				RetentionDays:      cfg.Plugins.History.RetentionDays,
+				ShowOnFrame:        boolPointer(cfg.Plugins.History.ShowOnFrame),
+			},
+		},
 		Mqtt: MqttDTO{
 			Broker:      cfg.Mqtt.Broker,
 			Username:    cfg.Mqtt.Username,
@@ -303,14 +360,77 @@ func applyDTO(dto ConfigDTO, current config.Config) (config.Config, error) {
 	if err := applyWeatherDTO(&out.Weather, dto.Weather); err != nil {
 		return config.Config{}, err
 	}
+	if dto.Plugins != nil {
+		if err := applyPluginsDTO(&out.Plugins, *dto.Plugins); err != nil {
+			return config.Config{}, err
+		}
+	}
 	if err := applyMqttDTO(&out.Mqtt, dto.Mqtt); err != nil {
 		return config.Config{}, err
 	}
+
 	if err := applyUpdaterDTO(&out.Updater, dto.Updater); err != nil {
 		return config.Config{}, err
 	}
 	out.Normalize()
 	return out, nil
+}
+
+func applyPluginsDTO(dst *config.PluginsConfig, dto PluginsDTO) error {
+	refresh, err := parseDuration(dto.Quote.Refresh, "plugins.daily_quote.refresh")
+	if err != nil {
+		return err
+	}
+	dst.Layout.Installed = dto.Layout.Installed
+	dst.Layout.Enabled = dto.Layout.Enabled
+	dst.Layout.Position = dto.Layout.Position
+	if dto.Layout.Items != nil {
+		dst.Layout.Items = *dto.Layout.Items
+	}
+	dst.Quote.Installed = dto.Quote.Installed
+	dst.Quote.Enabled = dto.Quote.Enabled
+	dst.Quote.URL = dto.Quote.URL
+	dst.Quote.JSONPath = dto.Quote.JSONPath
+	dst.Quote.Refresh = refresh
+	if dto.Quote.FontFamily != nil {
+		dst.Quote.FontFamily = *dto.Quote.FontFamily
+	}
+	if dto.Quote.Color != nil {
+		dst.Quote.Color = *dto.Quote.Color
+	}
+	if dto.Quote.FontSize != nil {
+		dst.Quote.FontSize = *dto.Quote.FontSize
+	}
+	if dto.Quote.Position != nil {
+		dst.Quote.Position = *dto.Quote.Position
+	}
+	dst.History.Installed = dto.History.Installed
+	dst.History.Enabled = dto.History.Enabled
+	dst.History.RetentionDays = dto.History.RetentionDays
+	if dto.History.ShowOnFrame != nil {
+		dst.History.ShowOnFrame = *dto.History.ShowOnFrame
+	}
+	return nil
+}
+
+func boolPointer(value bool) *bool {
+	return &value
+}
+
+func stringPointer(value string) *string {
+	return &value
+}
+
+func floatPointer(value float64) *float64 {
+	return &value
+}
+
+func positionPointer(value config.ElementPosition) *config.ElementPosition {
+	return &value
+}
+
+func layoutItemsPointer(value config.LayoutItemsConfig) *config.LayoutItemsConfig {
+	return &value
 }
 
 func applyUpdaterDTO(dst *config.UpdaterConfig, dto UpdaterDTO) error {
@@ -496,6 +616,10 @@ func parseDurationOr(s, field string, fallback config.Duration) (config.Duration
 // KioskEventPayload derives the kiosk overlay inputs from cfg. weatherActive
 // (see startup.WeatherEnabled) gates the weather UI.
 func KioskEventPayload(cfg config.Config, weatherActive bool) state.KioskPayload {
+	layout := "bottom"
+	if cfg.Plugins.Layout.Installed && cfg.Plugins.Layout.Enabled {
+		layout = cfg.Plugins.Layout.Position
+	}
 	return state.KioskPayload{
 		Version:       version.Version,
 		Locale:        cfg.Display.Locale,
@@ -504,7 +628,26 @@ func KioskEventPayload(cfg config.Config, weatherActive bool) state.KioskPayload
 		Sensors:       config.SensorKeys(cfg.Sensors),
 		Weather:       weatherActive,
 		Labels:        labelsToState(cfg.Display.Labels),
+		Layout:        layout,
+		LayoutItems: state.KioskLayoutItems{
+			Clock:    kioskPosition(cfg.Plugins.Layout.Items.Clock),
+			Readings: kioskPosition(cfg.Plugins.Layout.Items.Readings),
+			Chart:    kioskPosition(cfg.Plugins.Layout.Items.Chart),
+		},
+		DailyQuote:   cfg.Plugins.Quote.Installed && cfg.Plugins.Quote.Enabled,
+		QuoteRefresh: int(cfg.Plugins.Quote.Refresh.Duration.Seconds()),
+		QuoteStyle: state.KioskQuoteStyle{
+			FontFamily: cfg.Plugins.Quote.FontFamily,
+			Color:      cfg.Plugins.Quote.Color,
+			FontSize:   cfg.Plugins.Quote.FontSize,
+			Position:   kioskPosition(cfg.Plugins.Quote.Position),
+		},
+		TemperatureChart: cfg.Plugins.History.Installed && cfg.Plugins.History.Enabled && cfg.Plugins.History.ShowOnFrame,
 	}
+}
+
+func kioskPosition(position config.ElementPosition) state.KioskPosition {
+	return state.KioskPosition{X: position.X, Y: position.Y}
 }
 
 // logLevelOrDefault normalises an empty stored level to "info" so the DTO always

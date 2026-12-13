@@ -60,6 +60,7 @@ export type ConfigDto = {
      */
     log_level: 'debug' | 'info' | 'warn' | 'error';
     mqtt: MqttDto;
+    plugins?: PluginsDto;
     sensors: Array<SensorDto> | null;
     slideshow: SlideshowDto;
     updater: UpdaterDto;
@@ -99,6 +100,7 @@ export type ConfigResponseBody = {
      */
     log_level: 'debug' | 'info' | 'warn' | 'error';
     mqtt: MqttDto;
+    plugins?: PluginsDto;
     restart_pending: boolean;
     sensors: Array<SensorDto> | null;
     slideshow: SlideshowDto;
@@ -153,6 +155,11 @@ export type DisplayDto = {
     timezone: string;
 };
 
+export type ElementPosition = {
+    x: number;
+    y: number;
+};
+
 export type ErrorDetail = {
     /**
      * Where the error occurred, e.g. 'body.items[3].tags' or 'path.thing-id'
@@ -197,6 +204,13 @@ export type ErrorModel = {
      * A URI reference to human-readable documentation for the error.
      */
     type?: string;
+};
+
+export type HistoryPluginDto = {
+    enabled: boolean;
+    installed: boolean;
+    retention_days: number;
+    show_on_frame?: boolean;
 };
 
 export type ImageItem = {
@@ -248,14 +262,51 @@ export type KioskLabelsDto = {
     outside: string;
 };
 
+export type KioskLayoutItems = {
+    chart: KioskPosition;
+    clock: KioskPosition;
+    readings: KioskPosition;
+};
+
 export type KioskPayload = {
+    daily_quote: boolean;
     hide_clock_date: boolean;
     labels: KioskLabels;
+    layout: string;
+    layout_items: KioskLayoutItems;
     locale: string;
+    quote_refresh_seconds: number;
+    quote_style: KioskQuoteStyle;
     sensors: Array<string> | null;
+    temperature_chart: boolean;
     timezone: string;
     version: string;
     weather: boolean;
+};
+
+export type KioskPosition = {
+    x: number;
+    y: number;
+};
+
+export type KioskQuoteStyle = {
+    color: string;
+    font_family: string;
+    font_size: number;
+    position: KioskPosition;
+};
+
+export type LayoutItemsConfig = {
+    chart: ElementPosition;
+    clock: ElementPosition;
+    readings: ElementPosition;
+};
+
+export type LayoutPluginDto = {
+    enabled: boolean;
+    installed: boolean;
+    items?: LayoutItemsConfig;
+    position: 'bottom' | 'top' | 'left' | 'custom';
 };
 
 export type LibraryDto = {
@@ -349,6 +400,50 @@ export type PingEvent = {
     [key: string]: never;
 };
 
+export type PluginDto = {
+    category: string;
+    color?: string;
+    description: string;
+    enabled: boolean;
+    font_family?: string;
+    font_size?: number;
+    id: string;
+    installed: boolean;
+    items?: LayoutItemsConfig;
+    json_path?: string;
+    name: string;
+    position?: string;
+    quote_position?: ElementPosition;
+    refresh?: string;
+    retention_days?: number;
+    show_on_frame?: boolean;
+    url?: string;
+};
+
+export type PluginSettingsDto = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    color?: string;
+    font_family?: 'sans' | 'serif' | 'monospace';
+    font_size?: number;
+    items?: LayoutItemsConfig;
+    json_path?: string;
+    position?: 'bottom' | 'top' | 'left' | 'custom';
+    quote_position?: ElementPosition;
+    refresh?: string;
+    retention_days?: number;
+    show_on_frame?: boolean;
+    url?: string;
+};
+
+export type PluginsDto = {
+    daily_quote: QuotePluginDto;
+    layout: LayoutPluginDto;
+    temperature_history: HistoryPluginDto;
+};
+
 export type PutConfigResponseBody = {
     /**
      * A URL to the JSON Schema for this object.
@@ -357,8 +452,38 @@ export type PutConfigResponseBody = {
     restart_pending: boolean;
 };
 
+export type QuoteOutputBody = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    text: string;
+};
+
+export type QuotePluginDto = {
+    color?: string;
+    enabled: boolean;
+    font_family?: string;
+    font_size?: number;
+    installed: boolean;
+    json_path: string;
+    quote_position?: ElementPosition;
+    /**
+     * Refresh interval, e.g. 6h
+     */
+    refresh: string;
+    url: string;
+};
+
 export type ReadyEvent = {
     [key: string]: never;
+};
+
+export type Sample = {
+    label: string;
+    source: string;
+    timestamp: string;
+    value: number;
 };
 
 export type ScheduleDto = {
@@ -424,6 +549,7 @@ export type SensorPayload = {
     device_id: string;
     kind: string;
     role?: string;
+    source?: string;
     timestamp: string;
     value: number;
 };
@@ -641,6 +767,7 @@ export type WeatherPayload = {
     humidity: number;
     icon_code: string;
     temp: number;
+    units?: string;
 };
 
 export type WiFiConnectRequest = {
@@ -726,6 +853,7 @@ export type ConfigDtoWritable = {
      */
     log_level: 'debug' | 'info' | 'warn' | 'error';
     mqtt: MqttDto;
+    plugins?: PluginsDto;
     sensors: Array<SensorDto> | null;
     slideshow: SlideshowDto;
     updater: UpdaterDto;
@@ -757,6 +885,7 @@ export type ConfigResponseBodyWritable = {
      */
     log_level: 'debug' | 'info' | 'warn' | 'error';
     mqtt: MqttDto;
+    plugins?: PluginsDto;
     restart_pending: boolean;
     sensors: Array<SensorDto> | null;
     slideshow: SlideshowDto;
@@ -813,8 +942,26 @@ export type LoginRequestWritable = {
     password: string;
 };
 
+export type PluginSettingsDtoWritable = {
+    color?: string;
+    font_family?: 'sans' | 'serif' | 'monospace';
+    font_size?: number;
+    items?: LayoutItemsConfig;
+    json_path?: string;
+    position?: 'bottom' | 'top' | 'left' | 'custom';
+    quote_position?: ElementPosition;
+    refresh?: string;
+    retention_days?: number;
+    show_on_frame?: boolean;
+    url?: string;
+};
+
 export type PutConfigResponseBodyWritable = {
     restart_pending: boolean;
+};
+
+export type QuoteOutputBodyWritable = {
+    text: string;
 };
 
 export type ScreenStateResponseWritable = {
@@ -1356,6 +1503,139 @@ export type SyncLibraryResponses = {
      */
     202: unknown;
 };
+
+export type GetPluginsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/plugins';
+};
+
+export type GetPluginsErrors = {
+    /**
+     * Error
+     */
+    default: ErrorModel;
+};
+
+export type GetPluginsError = GetPluginsErrors[keyof GetPluginsErrors];
+
+export type GetPluginsResponses = {
+    /**
+     * OK
+     */
+    200: Array<PluginDto> | null;
+};
+
+export type GetPluginsResponse = GetPluginsResponses[keyof GetPluginsResponses];
+
+export type GetDailyQuoteData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/plugins/daily-quote/quote';
+};
+
+export type GetDailyQuoteErrors = {
+    /**
+     * Error
+     */
+    default: ErrorModel;
+};
+
+export type GetDailyQuoteError = GetDailyQuoteErrors[keyof GetDailyQuoteErrors];
+
+export type GetDailyQuoteResponses = {
+    /**
+     * OK
+     */
+    200: QuoteOutputBody;
+};
+
+export type GetDailyQuoteResponse = GetDailyQuoteResponses[keyof GetDailyQuoteResponses];
+
+export type GetTemperatureHistoryData = {
+    body?: never;
+    path?: never;
+    query?: {
+        hours?: number;
+        limit?: number;
+    };
+    url: '/api/plugins/temperature-history/history';
+};
+
+export type GetTemperatureHistoryErrors = {
+    /**
+     * Error
+     */
+    default: ErrorModel;
+};
+
+export type GetTemperatureHistoryError = GetTemperatureHistoryErrors[keyof GetTemperatureHistoryErrors];
+
+export type GetTemperatureHistoryResponses = {
+    /**
+     * OK
+     */
+    200: Array<Sample> | null;
+};
+
+export type GetTemperatureHistoryResponse = GetTemperatureHistoryResponses[keyof GetTemperatureHistoryResponses];
+
+export type UpdatePluginSettingsData = {
+    body: PluginSettingsDtoWritable;
+    path: {
+        pluginID: string;
+    };
+    query?: never;
+    url: '/api/plugins/{pluginID}';
+};
+
+export type UpdatePluginSettingsErrors = {
+    /**
+     * Error
+     */
+    default: ErrorModel;
+};
+
+export type UpdatePluginSettingsError = UpdatePluginSettingsErrors[keyof UpdatePluginSettingsErrors];
+
+export type UpdatePluginSettingsResponses = {
+    /**
+     * OK
+     */
+    200: Array<PluginDto> | null;
+};
+
+export type UpdatePluginSettingsResponse = UpdatePluginSettingsResponses[keyof UpdatePluginSettingsResponses];
+
+export type ManagePluginData = {
+    body?: never;
+    path: {
+        pluginID: string;
+        action: string;
+    };
+    query?: never;
+    url: '/api/plugins/{pluginID}/{action}';
+};
+
+export type ManagePluginErrors = {
+    /**
+     * Error
+     */
+    default: ErrorModel;
+};
+
+export type ManagePluginError = ManagePluginErrors[keyof ManagePluginErrors];
+
+export type ManagePluginResponses = {
+    /**
+     * OK
+     */
+    200: Array<PluginDto> | null;
+};
+
+export type ManagePluginResponse = ManagePluginResponses[keyof ManagePluginResponses];
 
 export type GetScreenData = {
     body?: never;

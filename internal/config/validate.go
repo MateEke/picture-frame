@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net/url"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -60,6 +61,9 @@ func (c *Config) Validate() error {
 	}
 	if err := c.Slideshow.validate(); err != nil {
 		return fmt.Errorf("slideshow: %w", err)
+	}
+	if err := c.Plugins.validate(); err != nil {
+		return fmt.Errorf("plugins: %w", err)
 	}
 	return nil
 }
@@ -231,4 +235,82 @@ func (w WeatherConfig) validate() error {
 	default:
 		return fmt.Errorf("invalid units %q (valid: standard, metric, imperial)", w.Units)
 	}
+}
+
+func (p PluginsConfig) validate() error {
+	if p.Layout.Enabled && !p.Layout.Installed {
+		return fmt.Errorf("layout plugin cannot be enabled before installation")
+	}
+	if p.Layout.Installed {
+		switch p.Layout.Position {
+		case "bottom", "top", "left", "custom":
+		default:
+			return fmt.Errorf("layout.position must be bottom, top, left or custom")
+		}
+		for _, item := range []struct {
+			name     string
+			position ElementPosition
+		}{
+			{name: "clock", position: p.Layout.Items.Clock},
+			{name: "readings", position: p.Layout.Items.Readings},
+			{name: "chart", position: p.Layout.Items.Chart},
+		} {
+			if err := item.position.validate(item.name); err != nil {
+				return fmt.Errorf("layout.items: %w", err)
+			}
+		}
+	}
+
+	if p.Quote.Enabled && !p.Quote.Installed {
+		return fmt.Errorf("daily_quote plugin cannot be enabled before installation")
+	}
+	if p.Quote.URL != "" {
+		u, err := url.ParseRequestURI(p.Quote.URL)
+		if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Hostname() == "" || u.User != nil {
+			return fmt.Errorf("daily_quote.url must be an absolute HTTP(S) URL without embedded credentials")
+		}
+	}
+	if p.Quote.Enabled && p.Quote.URL == "" {
+		return fmt.Errorf("daily_quote.url is required when the plugin is enabled")
+	}
+	if p.Quote.Installed && p.Quote.JSONPath != "" && len(p.Quote.JSONPath) > 128 {
+		return fmt.Errorf("daily_quote.json_path must be 128 characters or fewer")
+	}
+	if p.Quote.Installed {
+		switch p.Quote.FontFamily {
+		case "sans", "serif", "monospace":
+		default:
+			return fmt.Errorf("daily_quote.font_family must be sans, serif or monospace")
+		}
+		if len(p.Quote.Color) != 7 || p.Quote.Color[0] != '#' {
+			return fmt.Errorf("daily_quote.color must be a six-digit hex color")
+		}
+		if _, err := strconv.ParseUint(p.Quote.Color[1:], 16, 24); err != nil {
+			return fmt.Errorf("daily_quote.color must be a six-digit hex color")
+		}
+		if p.Quote.FontSize < 0.75 || p.Quote.FontSize > 4 {
+			return fmt.Errorf("daily_quote.font_size must be between 0.75 and 4 rem")
+		}
+		if err := p.Quote.Position.validate("quote"); err != nil {
+			return fmt.Errorf("daily_quote: %w", err)
+		}
+	}
+	if p.Quote.Installed && (p.Quote.Refresh.Duration < time.Minute || p.Quote.Refresh.Duration > 24*time.Hour) {
+		return fmt.Errorf("daily_quote.refresh must be between 1m and 24h")
+	}
+
+	if p.History.Enabled && !p.History.Installed {
+		return fmt.Errorf("temperature_history plugin cannot be enabled before installation")
+	}
+	if p.History.Installed && (p.History.RetentionDays < 1 || p.History.RetentionDays > 30) {
+		return fmt.Errorf("temperature_history.retention_days must be between 1 and 30")
+	}
+	return nil
+}
+
+func (p ElementPosition) validate(name string) error {
+	if p.X < 0 || p.X > 100 || p.Y < 0 || p.Y > 100 {
+		return fmt.Errorf("%s position coordinates must be between 0 and 100", name)
+	}
+	return nil
 }

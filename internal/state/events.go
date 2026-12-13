@@ -8,6 +8,7 @@ type Payload interface{ busPayload() }
 
 type SensorPayload struct {
 	DeviceID  string    `json:"device_id"`
+	Source    string    `json:"source,omitempty"`
 	Role      string    `json:"role,omitempty"` // display role, e.g. "inside"; set by the kiosk config mapping
 	Kind      string    `json:"kind"`
 	Value     float64   `json:"value"`
@@ -32,6 +33,7 @@ type WeatherPayload struct {
 	IconCode string  `json:"icon_code"`
 	Temp     float64 `json:"temp"`
 	Humidity float64 `json:"humidity"`
+	Units    string  `json:"units,omitempty"`
 }
 
 func (WeatherPayload) busPayload() {}
@@ -61,13 +63,37 @@ func (TouchPayload) busPayload() {}
 
 // KioskPayload carries the kiosk overlay's render inputs.
 type KioskPayload struct {
-	Version       string      `json:"version"` // running build; the kiosk reloads when it changes (post-update)
-	Locale        string      `json:"locale"`
-	HideClockDate bool        `json:"hide_clock_date"`
-	Timezone      string      `json:"timezone"`
-	Sensors       []string    `json:"sensors"`
-	Weather       bool        `json:"weather"`
-	Labels        KioskLabels `json:"labels"`
+	Version          string           `json:"version"` // running build; the kiosk reloads when it changes (post-update)
+	Locale           string           `json:"locale"`
+	HideClockDate    bool             `json:"hide_clock_date"`
+	Timezone         string           `json:"timezone"`
+	Sensors          []string         `json:"sensors"`
+	Weather          bool             `json:"weather"`
+	Labels           KioskLabels      `json:"labels"`
+	Layout           string           `json:"layout"`
+	LayoutItems      KioskLayoutItems `json:"layout_items"`
+	DailyQuote       bool             `json:"daily_quote"`
+	QuoteRefresh     int              `json:"quote_refresh_seconds"`
+	QuoteStyle       KioskQuoteStyle  `json:"quote_style"`
+	TemperatureChart bool             `json:"temperature_chart"`
+}
+
+type KioskPosition struct {
+	X int `json:"x"`
+	Y int `json:"y"`
+}
+
+type KioskLayoutItems struct {
+	Clock    KioskPosition `json:"clock"`
+	Readings KioskPosition `json:"readings"`
+	Chart    KioskPosition `json:"chart"`
+}
+
+type KioskQuoteStyle struct {
+	FontFamily string        `json:"font_family"`
+	Color      string        `json:"color"`
+	FontSize   float64       `json:"font_size"`
+	Position   KioskPosition `json:"position"`
 }
 
 // KioskLabels mirrors config.KioskLabelsConfig; empty strings hide the caption.

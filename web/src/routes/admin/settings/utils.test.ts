@@ -144,6 +144,22 @@ describe('settings utils', () => {
 					retry_interval: '30s',
 					units: 'metric'
 				},
+				plugins: {
+					layout: { installed: false, enabled: false, position: 'bottom' },
+					daily_quote: {
+						installed: false,
+						enabled: false,
+						url: '',
+						json_path: '',
+						refresh: '6h'
+					},
+					temperature_history: {
+						installed: false,
+						enabled: false,
+						retention_days: 7,
+						show_on_frame: false
+					}
+				},
 				mqtt: {
 					broker: '',
 					username: '',

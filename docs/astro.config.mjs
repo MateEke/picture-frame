@@ -71,6 +71,7 @@ export default defineConfig({
 						{ label: 'Slideshow & display', slug: 'manual/slideshow-display' },
 						{ label: 'Weather', slug: 'manual/weather' },
 						{ label: 'Sensors', slug: 'manual/sensors' },
+						{ label: 'Plugins', slug: 'manual/plugins' },
 						{ label: 'Home Assistant', slug: 'manual/home-assistant' },
 						{ label: 'Network', slug: 'manual/network' },
 						{ label: 'Software updates', slug: 'manual/updates' },

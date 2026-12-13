@@ -19,7 +19,7 @@ func New(payload state.WeatherPayload) *Fetcher {
 
 // NewDefault returns a Fetcher with a development payload.
 func NewDefault() *Fetcher {
-	return New(state.WeatherPayload{IconCode: "01d", Temp: 18.5, Humidity: 60})
+	return New(state.WeatherPayload{IconCode: "01d", Temp: 18.5, Humidity: 60, Units: "metric"})
 }
 
 // Fetch returns the configured payload and never errors.

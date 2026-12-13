@@ -80,7 +80,12 @@ func (o *OWM) Fetch(ctx context.Context) (state.WeatherPayload, error) {
 		return state.WeatherPayload{}, fmt.Errorf("owm: unexpected status %d", resp.StatusCode)
 	}
 
-	return parseOWM(resp.Body)
+	payload, err := parseOWM(resp.Body)
+	if err != nil {
+		return state.WeatherPayload{}, err
+	}
+	payload.Units = o.units
+	return payload, nil
 }
 
 // parseOWM decodes an OWM response into a WeatherPayload.

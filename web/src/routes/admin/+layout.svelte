@@ -6,6 +6,7 @@
 		ImagesIcon,
 		SettingsIcon,
 		FrameIcon,
+		PuzzleIcon,
 		NetworkIcon,
 		LogOutIcon
 	} from '@lucide/svelte';
@@ -42,7 +43,8 @@
 		{ label: 'Dashboard', href: '/admin', icon: HouseIcon },
 		{ label: 'Images', href: '/admin/images', icon: ImagesIcon },
 		{ label: 'Network', href: '/admin/network', icon: NetworkIcon },
-		{ label: 'Settings', href: '/admin/settings', icon: SettingsIcon }
+		{ label: 'Settings', href: '/admin/settings', icon: SettingsIcon },
+		{ label: 'Plugins', href: '/admin/plugins', icon: PuzzleIcon }
 	];
 </script>
 
@@ -51,7 +53,7 @@
 	{@render children()}
 </main>
 <Navigation layout="bar" class="fixed inset-x-0 bottom-0 z-40 md:hidden" data-testid="nav-bottom">
-	<Navigation.Menu class="grid gap-2 {data.auth?.required ? 'grid-cols-5' : 'grid-cols-4'}">
+	<Navigation.Menu class="grid gap-2 {data.auth?.required ? 'grid-cols-6' : 'grid-cols-5'}">
 		{#each links as link (link)}
 			{const Icon = link.icon}
 			<Navigation.TriggerAnchor

@@ -364,7 +364,22 @@ describe('SSESubscriber', () => {
 				hide_clock_date: false,
 				timezone: '',
 				sensors: ['inside:temperature'],
-				weather: true
+				weather: true,
+				layout: 'bottom',
+				layout_items: {
+					clock: { x: 15, y: 75 },
+					readings: { x: 78, y: 75 },
+					chart: { x: 85, y: 15 }
+				},
+				daily_quote: false,
+				quote_refresh_seconds: 21600,
+				quote_style: {
+					font_family: 'sans',
+					color: '#fff8f0',
+					font_size: 1.25,
+					position: { x: 50, y: 86 }
+				},
+				temperature_chart: false
 			};
 			emitEvent({ event: 'kiosk', data: kiosk });
 			await tick();
