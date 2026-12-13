@@ -371,13 +371,20 @@ describe('SSESubscriber', () => {
 					readings: { x: 78, y: 75 },
 					chart: { x: 85, y: 15 }
 				},
+				layout_styles: {
+					clock: { color: '#fff8f0', tone: 'none', shadow: 'soft' },
+					readings: { color: '#fff8f0', tone: 'none', shadow: 'soft' },
+					chart: { color: '#fff8f0', tone: 'dark', shadow: 'soft' }
+				},
 				daily_quote: false,
 				quote_refresh_seconds: 21600,
 				quote_style: {
 					font_family: 'sans',
 					color: '#fff8f0',
 					font_size: 1.25,
-					position: { x: 50, y: 86 }
+					position: { x: 50, y: 86 },
+					tone: 'none',
+					shadow: 'strong'
 				},
 				temperature_chart: false
 			};

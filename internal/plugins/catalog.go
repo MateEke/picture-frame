@@ -36,7 +36,7 @@ var definitions = []Definition{
 		},
 	},
 	{
-		Descriptor: Descriptor{ID: IDHistory, Name: "Temperature history", Category: "Charts", Description: "Compare local sensor and internet temperatures over time, in the admin chart or optionally on the frame."},
+		Descriptor: Descriptor{ID: IDHistory, Name: "Temperature history", Category: "Charts", Description: "Compare sensor and internet temperature and humidity in separate or combined admin charts, with an optional temperature chart on the frame."},
 		Lifecycle: func(cfg *config.PluginsConfig) (*bool, *bool) {
 			return &cfg.History.Installed, &cfg.History.Enabled
 		},

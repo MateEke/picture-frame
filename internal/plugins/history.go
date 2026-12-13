@@ -23,6 +23,7 @@ const (
 
 type Sample struct {
 	Timestamp time.Time `json:"timestamp"`
+	Kind      string    `json:"kind"`
 	Source    string    `json:"source"`
 	Label     string    `json:"label"`
 	Value     float64   `json:"value"`
@@ -99,6 +100,12 @@ func (h *History) Record(sample Sample) error {
 	if !h.enabled {
 		return nil
 	}
+	if sample.Kind == "" {
+		sample.Kind = "temperature"
+	}
+	if sample.Kind != "temperature" && sample.Kind != "humidity" {
+		return fmt.Errorf("unsupported history sample kind %q", sample.Kind)
+	}
 	sample.Timestamp = sample.Timestamp.UTC()
 	if len(h.samples) >= maxHistorySamples {
 		h.samples = h.samples[1:]
@@ -143,15 +150,32 @@ func (h *History) Query(since time.Time) []Sample {
 }
 
 func (h *History) QueryDownsampled(since time.Time, limitPerSeries int) []Sample {
+	return downsampleHistorySamples(h.Query(since), limitPerSeries)
+}
+
+func (h *History) QueryKindDownsampled(since time.Time, limitPerSeries int, kind string) []Sample {
 	samples := h.Query(since)
+	if kind != "" {
+		filtered := samples[:0]
+		for _, sample := range samples {
+			if sample.Kind == kind {
+				filtered = append(filtered, sample)
+			}
+		}
+		samples = filtered
+	}
+	return downsampleHistorySamples(samples, limitPerSeries)
+}
+
+func downsampleHistorySamples(samples []Sample, limitPerSeries int) []Sample {
 	if limitPerSeries <= 0 {
 		return samples
 	}
-	type series struct{ source, label string }
+	type series struct{ kind, source, label string }
 	groups := make(map[series][]Sample)
 	keys := make([]series, 0)
 	for _, sample := range samples {
-		key := series{source: sample.Source, label: sample.Label}
+		key := series{kind: sample.Kind, source: sample.Source, label: sample.Label}
 		if _, ok := groups[key]; !ok {
 			keys = append(keys, key)
 		}
@@ -217,38 +241,58 @@ func (h *History) Run(ctx context.Context, bus *state.Bus) {
 			if !ok {
 				return
 			}
-			var sample Sample
-			switch payload := event.Payload.(type) {
-			case state.SensorPayload:
-				if payload.Kind != "temperature" {
-					continue
+			for _, sample := range historySamplesFromPayload(event.Payload, h.now()) {
+				if err := h.Record(sample); err != nil {
+					h.log.Error("temperature history: failed to record sample", "err", err)
 				}
-				source := payload.Source
-				if source == "" {
-					source = "sensor"
-				}
-				label := payload.Role
-				if label == "" {
-					label = payload.DeviceID
-				}
-				sample = Sample{Timestamp: payload.Timestamp, Source: source, Label: label, Value: payload.Value}
-			case state.WeatherPayload:
-				if payload.IconCode == "" {
-					continue
-				}
-				sample = Sample{
-					Timestamp: h.now(),
-					Source:    "internet",
-					Label:     "Internet",
-					Value:     weatherCelsius(payload.Temp, payload.Units),
-				}
-			default:
-				continue
-			}
-			if err := h.Record(sample); err != nil {
-				h.log.Error("temperature history: failed to record sample", "err", err)
 			}
 		}
+	}
+}
+
+func historySamplesFromPayload(payload state.Payload, now time.Time) []Sample {
+	switch payload := payload.(type) {
+	case state.SensorPayload:
+		if payload.Kind != "temperature" && payload.Kind != "humidity" {
+			return nil
+		}
+		source := payload.Source
+		if source == "" {
+			source = "sensor"
+		}
+		label := payload.Role
+		if label == "" {
+			label = payload.DeviceID
+		}
+		return []Sample{{
+			Timestamp: payload.Timestamp,
+			Kind:      payload.Kind,
+			Source:    source,
+			Label:     label,
+			Value:     payload.Value,
+		}}
+	case state.WeatherPayload:
+		if payload.IconCode == "" {
+			return nil
+		}
+		return []Sample{
+			{
+				Timestamp: now,
+				Kind:      "temperature",
+				Source:    "internet",
+				Label:     "Internet",
+				Value:     weatherCelsius(payload.Temp, payload.Units),
+			},
+			{
+				Timestamp: now,
+				Kind:      "humidity",
+				Source:    "internet",
+				Label:     "Internet",
+				Value:     payload.Humidity,
+			},
+		}
+	default:
+		return nil
 	}
 }
 
@@ -279,6 +323,9 @@ func (h *History) load() error {
 		var sample Sample
 		if err := json.Unmarshal(scanner.Bytes(), &sample); err != nil {
 			return fmt.Errorf("decode temperature history: %w", err)
+		}
+		if sample.Kind == "" {
+			sample.Kind = "temperature"
 		}
 		h.samples = append(h.samples, sample)
 		if len(h.samples) > maxHistorySamples {

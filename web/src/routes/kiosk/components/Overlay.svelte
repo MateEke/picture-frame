@@ -10,6 +10,7 @@
 	import { onMount } from 'svelte';
 	import { weatherIconFor } from './weather-icons';
 	import { overlayShiftPair } from './overlayShift';
+	import { visualStyleCss } from '#lib/layoutDesigner.js';
 
 	const sse = getSSEContext();
 
@@ -25,7 +26,14 @@
 		font_family: 'sans',
 		color: '#fff8f0',
 		font_size: 1.25,
-		position: { x: 50, y: 86 }
+		position: { x: 50, y: 86 },
+		tone: 'none',
+		shadow: 'strong'
+	};
+	const defaultLayoutStyles = {
+		clock: { color: '#fff8f0', tone: 'none', shadow: 'soft' },
+		readings: { color: '#fff8f0', tone: 'none', shadow: 'soft' },
+		chart: { color: '#fff8f0', tone: 'dark', shadow: 'soft' }
 	};
 	type HistorySample = { timestamp: string; source: string; label: string; value: number };
 	type FrameLine = { key: string; label: string; color: string; points: string };
@@ -34,16 +42,12 @@
 	let hideClockDate = $derived(sse.kiosk?.hide_clock_date ?? false);
 	let layout = $derived(sse.kiosk?.layout || 'bottom');
 	let layoutItems = $derived(sse.kiosk?.layout_items ?? defaultLayoutItems);
+	let layoutStyles = $derived(sse.kiosk?.layout_styles ?? defaultLayoutStyles);
+	let customLayout = $derived(!['bottom', 'top', 'left'].includes(layout));
 	let quoteEnabled = $derived(sse.kiosk?.daily_quote ?? false);
 	let quoteRefresh = $derived(sse.kiosk?.quote_refresh_seconds ?? 21600);
 	let quoteStyle = $derived(sse.kiosk?.quote_style ?? defaultQuoteStyle);
-	let quoteFontFamily = $derived(
-		quoteStyle.font_family === 'serif'
-			? "Georgia, 'Times New Roman', serif"
-			: quoteStyle.font_family === 'monospace'
-				? "ui-monospace, 'SFMono-Regular', Menlo, monospace"
-				: 'var(--font-sans)'
-	);
+	let quoteFontFamily = $derived(fontStack(quoteStyle.font_family));
 	let temperatureChartEnabled = $derived(sse.kiosk?.temperature_chart ?? false);
 	let configuredSensors = $derived(new Set(sse.kiosk?.sensors ?? []));
 	let weatherEnabled = $derived(sse.kiosk?.weather ?? false);
@@ -68,6 +72,27 @@
 	let chartSamples = $state<HistorySample[]>([]);
 	let shift = $derived(overlayShiftPair(now, rootPx, portrait));
 	let chartLines = $derived.by(() => buildFrameLines(chartSamples, now));
+
+	function fontStack(family: string): string {
+		switch (family) {
+			case 'serif':
+				return "Georgia, 'Times New Roman', serif";
+			case 'classic':
+				return "'Palatino Linotype', 'Book Antiqua', Palatino, serif";
+			case 'monospace':
+				return "ui-monospace, 'SFMono-Regular', Menlo, monospace";
+			case 'google-sans':
+				return "'Google Sans', Arial, sans-serif";
+			case 'schibsted':
+				return "'Schibsted Grotesk Variable', sans-serif";
+			case 'rounded':
+				return "'Trebuchet MS', 'Arial Rounded MT Bold', sans-serif";
+			case 'condensed':
+				return "'Arial Narrow', 'Roboto Condensed', sans-serif";
+			default:
+				return 'var(--font-sans)';
+		}
+	}
 
 	onMount(() => {
 		let timeout: ReturnType<typeof setTimeout>;
@@ -125,7 +150,9 @@
 		let active = true;
 		const refresh = async () => {
 			try {
-				const response = await fetch('/api/plugins/temperature-history/history?hours=24&limit=120');
+				const response = await fetch(
+					'/api/plugins/temperature-history/history?hours=24&limit=120&kind=temperature'
+				);
 				if (!response.ok) throw new Error(`Temperature history returned ${response.status}`);
 				const result = (await response.json()) as HistorySample[];
 				if (active) chartSamples = result;
@@ -198,7 +225,7 @@
 		data-testid="kiosk-overlay"
 		class={[
 			'pointer-events-none fixed flex text-kiosk-fg text-shadow-lg/30',
-			layout === 'custom'
+			customLayout
 				? 'inset-0'
 				: layout === 'top'
 					? 'inset-x-0 top-0 items-start justify-between bg-linear-to-b from-black/30 to-transparent px-15 pt-12 pb-33 portrait:flex-col portrait:items-start portrait:gap-12'
@@ -210,12 +237,12 @@
 		{#if !hideClockDate}
 			<div
 				data-testid="kiosk-clock-block"
-				class={layout === 'custom' ? 'absolute' : ''}
-				style={layout === 'custom'
-					? `left:${layoutItems.clock.x}%;top:${layoutItems.clock.y}%;transform:translate(-50%,-50%)`
+				class={customLayout ? 'absolute' : ''}
+				style={customLayout
+					? `left:${layoutItems.clock.x}%;top:${layoutItems.clock.y}%;transform:translate(-50%,-50%);${visualStyleCss(layoutStyles.clock)}`
 					: layout === 'left'
-						? undefined
-						: `transform: ${shift.lead}`}
+						? visualStyleCss(layoutStyles.clock)
+						: `transform: ${shift.lead};${visualStyleCss(layoutStyles.clock)}`}
 			>
 				<div
 					data-testid="kiosk-clock"
@@ -251,17 +278,17 @@
 				data-testid="kiosk-readings"
 				class={[
 					'flex gap-9 text-right',
-					layout === 'custom'
+					customLayout
 						? 'absolute ml-0 -translate-x-1/2 -translate-y-1/2 text-left'
 						: layout === 'left'
 							? 'ml-0 flex-col items-start gap-6 text-left'
 							: 'ml-auto portrait:ml-0 portrait:text-left'
 				]}
-				style={layout === 'custom'
-					? `left:${layoutItems.readings.x}%;top:${layoutItems.readings.y}%`
+				style={customLayout
+					? `left:${layoutItems.readings.x}%;top:${layoutItems.readings.y}%;${visualStyleCss(layoutStyles.readings)}`
 					: layout === 'left'
-						? undefined
-						: `transform: ${shift.trail}`}
+						? visualStyleCss(layoutStyles.readings)
+						: `transform: ${shift.trail};${visualStyleCss(layoutStyles.readings)}`}
 			>
 				{#if showOutside}
 					<div class="min-w-60 portrait:min-w-0">
@@ -314,8 +341,8 @@
 		{#if quoteEnabled && (quoteText || quoteError)}
 			<div
 				data-testid="kiosk-daily-quote"
-				class="pointer-events-none fixed z-10 max-w-[70vw] -translate-x-1/2 -translate-y-1/2 text-center font-medium text-shadow-lg/50"
-				style={`left:${quoteStyle.position.x}%;top:${quoteStyle.position.y}%;color:${quoteStyle.color};font-family:${quoteFontFamily};font-size:${quoteStyle.font_size}rem`}
+				class="pointer-events-none fixed z-10 max-w-[70vw] -translate-x-1/2 -translate-y-1/2 text-center font-medium"
+				style={`left:${quoteStyle.position.x}%;top:${quoteStyle.position.y}%;font-family:${quoteFontFamily};font-size:${quoteStyle.font_size}rem;${visualStyleCss(quoteStyle)}`}
 			>
 				{quoteText || 'Daily quote unavailable'}
 			</div>
@@ -325,15 +352,13 @@
 				data-testid="kiosk-temperature-chart"
 				class={[
 					'pointer-events-none fixed z-10 rounded-xl bg-black/35 px-4 py-3 text-kiosk-fg shadow-lg/20 backdrop-blur-sm',
-					layout === 'custom'
+					customLayout
 						? '-translate-x-1/2 -translate-y-1/2'
 						: layout === 'top' || layout === 'left'
 							? 'right-8 bottom-8'
 							: 'top-8 right-8'
 				]}
-				style={layout === 'custom'
-					? `left:${layoutItems.chart.x}%;top:${layoutItems.chart.y}%`
-					: undefined}
+				style={`${customLayout ? `left:${layoutItems.chart.x}%;top:${layoutItems.chart.y}%;` : ''}${visualStyleCss(layoutStyles.chart)}`}
 			>
 				<div class="mb-1 text-xs font-semibold tracking-wider uppercase opacity-80">
 					Temperature · 24h

@@ -63,19 +63,20 @@ func (TouchPayload) busPayload() {}
 
 // KioskPayload carries the kiosk overlay's render inputs.
 type KioskPayload struct {
-	Version          string           `json:"version"` // running build; the kiosk reloads when it changes (post-update)
-	Locale           string           `json:"locale"`
-	HideClockDate    bool             `json:"hide_clock_date"`
-	Timezone         string           `json:"timezone"`
-	Sensors          []string         `json:"sensors"`
-	Weather          bool             `json:"weather"`
-	Labels           KioskLabels      `json:"labels"`
-	Layout           string           `json:"layout"`
-	LayoutItems      KioskLayoutItems `json:"layout_items"`
-	DailyQuote       bool             `json:"daily_quote"`
-	QuoteRefresh     int              `json:"quote_refresh_seconds"`
-	QuoteStyle       KioskQuoteStyle  `json:"quote_style"`
-	TemperatureChart bool             `json:"temperature_chart"`
+	Version          string            `json:"version"` // running build; the kiosk reloads when it changes (post-update)
+	Locale           string            `json:"locale"`
+	HideClockDate    bool              `json:"hide_clock_date"`
+	Timezone         string            `json:"timezone"`
+	Sensors          []string          `json:"sensors"`
+	Weather          bool              `json:"weather"`
+	Labels           KioskLabels       `json:"labels"`
+	Layout           string            `json:"layout"`
+	LayoutItems      KioskLayoutItems  `json:"layout_items"`
+	LayoutStyles     KioskLayoutStyles `json:"layout_styles"`
+	DailyQuote       bool              `json:"daily_quote"`
+	QuoteRefresh     int               `json:"quote_refresh_seconds"`
+	QuoteStyle       KioskQuoteStyle   `json:"quote_style"`
+	TemperatureChart bool              `json:"temperature_chart"`
 }
 
 type KioskPosition struct {
@@ -94,6 +95,20 @@ type KioskQuoteStyle struct {
 	Color      string        `json:"color"`
 	FontSize   float64       `json:"font_size"`
 	Position   KioskPosition `json:"position"`
+	Tone       string        `json:"tone"`
+	Shadow     string        `json:"shadow"`
+}
+
+type KioskVisualStyle struct {
+	Color  string `json:"color"`
+	Tone   string `json:"tone"`
+	Shadow string `json:"shadow"`
+}
+
+type KioskLayoutStyles struct {
+	Clock    KioskVisualStyle `json:"clock"`
+	Readings KioskVisualStyle `json:"readings"`
+	Chart    KioskVisualStyle `json:"chart"`
 }
 
 // KioskLabels mirrors config.KioskLabelsConfig; empty strings hide the caption.

@@ -218,10 +218,23 @@ type PluginsConfig struct {
 }
 
 type LayoutPluginConfig struct {
-	Installed bool              `toml:"installed"`
-	Enabled   bool              `toml:"enabled"`
-	Position  string            `toml:"position"`
-	Items     LayoutItemsConfig `toml:"items"`
+	Installed bool               `toml:"installed"`
+	Enabled   bool               `toml:"enabled"`
+	Position  string             `toml:"position"`
+	Items     LayoutItemsConfig  `toml:"items"`
+	Styles    LayoutVisualStyles `toml:"styles"`
+}
+
+type ElementVisualStyle struct {
+	Color  string `toml:"color" json:"color"`
+	Tone   string `toml:"tone" json:"tone"`
+	Shadow string `toml:"shadow" json:"shadow"`
+}
+
+type LayoutVisualStyles struct {
+	Clock    ElementVisualStyle `toml:"clock" json:"clock"`
+	Readings ElementVisualStyle `toml:"readings" json:"readings"`
+	Chart    ElementVisualStyle `toml:"chart" json:"chart"`
 }
 
 type ElementPosition struct {
@@ -245,6 +258,8 @@ type QuotePluginConfig struct {
 	Color      string          `toml:"color"`
 	FontSize   float64         `toml:"font_size"`
 	Position   ElementPosition `toml:"position"`
+	Tone       string          `toml:"tone"`
+	Shadow     string          `toml:"shadow"`
 }
 
 type HistoryPluginConfig struct {
@@ -304,6 +319,11 @@ func defaults() Config {
 					Readings: ElementPosition{X: 78, Y: 75},
 					Chart:    ElementPosition{X: 85, Y: 15},
 				},
+				Styles: LayoutVisualStyles{
+					Clock:    ElementVisualStyle{Color: "#fff8f0", Tone: "none", Shadow: "soft"},
+					Readings: ElementVisualStyle{Color: "#fff8f0", Tone: "none", Shadow: "soft"},
+					Chart:    ElementVisualStyle{Color: "#fff8f0", Tone: "dark", Shadow: "soft"},
+				},
 			},
 			Quote: QuotePluginConfig{
 				Refresh:    Duration{6 * time.Hour},
@@ -311,6 +331,8 @@ func defaults() Config {
 				Color:      "#fff8f0",
 				FontSize:   1.25,
 				Position:   ElementPosition{X: 50, Y: 86},
+				Tone:       "none",
+				Shadow:     "strong",
 			},
 			History: HistoryPluginConfig{RetentionDays: 7},
 		},
@@ -380,11 +402,14 @@ func (c *Config) Normalize() {
 	if c.Plugins.Layout.Items == (LayoutItemsConfig{}) {
 		c.Plugins.Layout.Items = def.Plugins.Layout.Items
 	}
+	c.Plugins.Layout.Styles.Clock = normalizeElementVisualStyle(c.Plugins.Layout.Styles.Clock, def.Plugins.Layout.Styles.Clock)
+	c.Plugins.Layout.Styles.Readings = normalizeElementVisualStyle(c.Plugins.Layout.Styles.Readings, def.Plugins.Layout.Styles.Readings)
+	c.Plugins.Layout.Styles.Chart = normalizeElementVisualStyle(c.Plugins.Layout.Styles.Chart, def.Plugins.Layout.Styles.Chart)
 	if c.Plugins.Quote.FontFamily == "" {
 		c.Plugins.Quote.FontFamily = def.Plugins.Quote.FontFamily
-		if c.Plugins.Quote.Position == (ElementPosition{}) {
-			c.Plugins.Quote.Position = def.Plugins.Quote.Position
-		}
+	}
+	if c.Plugins.Quote.Position == (ElementPosition{}) {
+		c.Plugins.Quote.Position = def.Plugins.Quote.Position
 	}
 	if c.Plugins.Quote.Color == "" {
 		c.Plugins.Quote.Color = def.Plugins.Quote.Color
@@ -395,9 +420,28 @@ func (c *Config) Normalize() {
 	if c.Plugins.Quote.Refresh.Duration <= 0 {
 		c.Plugins.Quote.Refresh = def.Plugins.Quote.Refresh
 	}
+	if c.Plugins.Quote.Tone == "" {
+		c.Plugins.Quote.Tone = def.Plugins.Quote.Tone
+	}
+	if c.Plugins.Quote.Shadow == "" {
+		c.Plugins.Quote.Shadow = def.Plugins.Quote.Shadow
+	}
 	if c.Plugins.History.RetentionDays <= 0 {
 		c.Plugins.History.RetentionDays = def.Plugins.History.RetentionDays
 	}
+}
+
+func normalizeElementVisualStyle(style, fallback ElementVisualStyle) ElementVisualStyle {
+	if style.Color == "" {
+		style.Color = fallback.Color
+	}
+	if style.Tone == "" {
+		style.Tone = fallback.Tone
+	}
+	if style.Shadow == "" {
+		style.Shadow = fallback.Shadow
+	}
+	return style
 }
 
 func loadFile(path string, dst *Config) error {

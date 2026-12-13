@@ -104,8 +104,9 @@ type PluginLifecycleDTO struct {
 
 type LayoutPluginDTO struct {
 	PluginLifecycleDTO
-	Position string                    `json:"position" enum:"bottom,top,left,custom"`
-	Items    *config.LayoutItemsConfig `json:"items,omitempty"`
+	Position string                     `json:"position" enum:"bottom,top,left,custom,cinematic,gallery,minimal"`
+	Items    *config.LayoutItemsConfig  `json:"items,omitempty"`
+	Styles   *config.LayoutVisualStyles `json:"styles,omitempty"`
 }
 
 type QuotePluginDTO struct {
@@ -117,6 +118,8 @@ type QuotePluginDTO struct {
 	Color      *string                 `json:"color,omitempty"`
 	FontSize   *float64                `json:"font_size,omitempty"`
 	Position   *config.ElementPosition `json:"quote_position,omitempty"`
+	Tone       *string                 `json:"tone,omitempty"`
+	Shadow     *string                 `json:"shadow,omitempty"`
 }
 
 type HistoryPluginDTO struct {
@@ -270,6 +273,7 @@ func toDTO(cfg config.Config) ConfigDTO {
 				PluginLifecycleDTO: PluginLifecycleDTO{Installed: cfg.Plugins.Layout.Installed, Enabled: cfg.Plugins.Layout.Enabled},
 				Position:           cfg.Plugins.Layout.Position,
 				Items:              layoutItemsPointer(cfg.Plugins.Layout.Items),
+				Styles:             layoutStylesPointer(cfg.Plugins.Layout.Styles),
 			},
 			Quote: QuotePluginDTO{
 				PluginLifecycleDTO: PluginLifecycleDTO{Installed: cfg.Plugins.Quote.Installed, Enabled: cfg.Plugins.Quote.Enabled},
@@ -280,6 +284,8 @@ func toDTO(cfg config.Config) ConfigDTO {
 				Color:              stringPointer(cfg.Plugins.Quote.Color),
 				FontSize:           floatPointer(cfg.Plugins.Quote.FontSize),
 				Position:           positionPointer(cfg.Plugins.Quote.Position),
+				Tone:               stringPointer(cfg.Plugins.Quote.Tone),
+				Shadow:             stringPointer(cfg.Plugins.Quote.Shadow),
 			},
 			History: HistoryPluginDTO{
 				PluginLifecycleDTO: PluginLifecycleDTO{Installed: cfg.Plugins.History.Installed, Enabled: cfg.Plugins.History.Enabled},
@@ -387,6 +393,9 @@ func applyPluginsDTO(dst *config.PluginsConfig, dto PluginsDTO) error {
 	if dto.Layout.Items != nil {
 		dst.Layout.Items = *dto.Layout.Items
 	}
+	if dto.Layout.Styles != nil {
+		dst.Layout.Styles = *dto.Layout.Styles
+	}
 	dst.Quote.Installed = dto.Quote.Installed
 	dst.Quote.Enabled = dto.Quote.Enabled
 	dst.Quote.URL = dto.Quote.URL
@@ -403,6 +412,12 @@ func applyPluginsDTO(dst *config.PluginsConfig, dto PluginsDTO) error {
 	}
 	if dto.Quote.Position != nil {
 		dst.Quote.Position = *dto.Quote.Position
+	}
+	if dto.Quote.Tone != nil {
+		dst.Quote.Tone = *dto.Quote.Tone
+	}
+	if dto.Quote.Shadow != nil {
+		dst.Quote.Shadow = *dto.Quote.Shadow
 	}
 	dst.History.Installed = dto.History.Installed
 	dst.History.Enabled = dto.History.Enabled
@@ -430,6 +445,10 @@ func positionPointer(value config.ElementPosition) *config.ElementPosition {
 }
 
 func layoutItemsPointer(value config.LayoutItemsConfig) *config.LayoutItemsConfig {
+	return &value
+}
+
+func layoutStylesPointer(value config.LayoutVisualStyles) *config.LayoutVisualStyles {
 	return &value
 }
 
@@ -634,13 +653,20 @@ func KioskEventPayload(cfg config.Config, weatherActive bool) state.KioskPayload
 			Readings: kioskPosition(cfg.Plugins.Layout.Items.Readings),
 			Chart:    kioskPosition(cfg.Plugins.Layout.Items.Chart),
 		},
+		LayoutStyles: state.KioskLayoutStyles{
+			Clock:    kioskVisualStyle(cfg.Plugins.Layout.Styles.Clock),
+			Readings: kioskVisualStyle(cfg.Plugins.Layout.Styles.Readings),
+			Chart:    kioskVisualStyle(cfg.Plugins.Layout.Styles.Chart),
+		},
 		DailyQuote:   cfg.Plugins.Quote.Installed && cfg.Plugins.Quote.Enabled,
-		QuoteRefresh: int(cfg.Plugins.Quote.Refresh.Duration.Seconds()),
+		QuoteRefresh: int(cfg.Plugins.Quote.Refresh.Seconds()),
 		QuoteStyle: state.KioskQuoteStyle{
 			FontFamily: cfg.Plugins.Quote.FontFamily,
 			Color:      cfg.Plugins.Quote.Color,
 			FontSize:   cfg.Plugins.Quote.FontSize,
 			Position:   kioskPosition(cfg.Plugins.Quote.Position),
+			Tone:       cfg.Plugins.Quote.Tone,
+			Shadow:     cfg.Plugins.Quote.Shadow,
 		},
 		TemperatureChart: cfg.Plugins.History.Installed && cfg.Plugins.History.Enabled && cfg.Plugins.History.ShowOnFrame,
 	}
@@ -648,6 +674,10 @@ func KioskEventPayload(cfg config.Config, weatherActive bool) state.KioskPayload
 
 func kioskPosition(position config.ElementPosition) state.KioskPosition {
 	return state.KioskPosition{X: position.X, Y: position.Y}
+}
+
+func kioskVisualStyle(style config.ElementVisualStyle) state.KioskVisualStyle {
+	return state.KioskVisualStyle{Color: style.Color, Tone: style.Tone, Shadow: style.Shadow}
 }
 
 // logLevelOrDefault normalises an empty stored level to "info" so the DTO always

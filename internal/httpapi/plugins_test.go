@@ -110,6 +110,15 @@ func TestPluginSettingsAndHistoryEndpoint(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
+	if err := history.Record(plugins.Sample{
+		Timestamp: time.Now().Add(time.Minute),
+		Kind:      "humidity",
+		Source:    "ble",
+		Label:     "Bedroom",
+		Value:     47,
+	}); err != nil {
+		t.Fatal(err)
+	}
 	srv := httpapi.NewServer(httpapi.Config{
 		Log:           testutil.NopLogger(),
 		Screen:        &mockScreen{},
@@ -139,11 +148,60 @@ func TestPluginSettingsAndHistoryEndpoint(t *testing.T) {
 	}
 
 	readings := httptest.NewRecorder()
-	srv.ServeHTTP(readings, httptest.NewRequest(http.MethodGet, "/api/plugins/temperature-history/history?hours=24&limit=1", nil))
+	srv.ServeHTTP(readings, httptest.NewRequest(
+		http.MethodGet,
+		"/api/plugins/temperature-history/history?hours=24&limit=1&kind=temperature",
+		nil,
+	))
 	var result []plugins.Sample
 	if readings.Code != http.StatusOK || json.Unmarshal(readings.Body.Bytes(), &result) != nil ||
-		len(result) != 1 || result[0].Value != 22.5 {
+		len(result) != 1 || result[0].Kind != "temperature" || result[0].Value != 22.5 {
 		t.Fatalf("get downsampled history: got %d (%s)", readings.Code, readings.Body.String())
+	}
+
+	humidity := httptest.NewRecorder()
+	srv.ServeHTTP(humidity, httptest.NewRequest(
+		http.MethodGet,
+		"/api/plugins/temperature-history/history?hours=24&kind=humidity",
+		nil,
+	))
+	result = nil
+	if humidity.Code != http.StatusOK || json.Unmarshal(humidity.Body.Bytes(), &result) != nil ||
+		len(result) != 1 || result[0].Kind != "humidity" || result[0].Value != 47 {
+		t.Fatalf("get humidity history: got %d (%s)", humidity.Code, humidity.Body.String())
+	}
+}
+
+func TestPluginDesignEndpointUpdatesPositionsAndStylesTogether(t *testing.T) {
+	saved := defaultSaved()
+	saved.Plugins.Layout.Installed = true
+	saved.Plugins.Quote.Installed = true
+	store := config.NewStore(saved, filepath.Join(t.TempDir(), "overrides.toml"))
+	srv := httpapi.NewServer(httpapi.Config{
+		Log:           testutil.NopLogger(),
+		Screen:        &mockScreen{},
+		Bus:           state.NewBus(),
+		Store:         store,
+		RunningConfig: saved,
+	})
+	request := httptest.NewRequest(http.MethodPut, "/api/plugins/design", strings.NewReader(
+		`{"position":"cinematic","items":{"clock":{"x":18,"y":18},"readings":{"x":80,"y":20},"chart":{"x":84,"y":83}},"styles":{"clock":{"color":"#e8d9ff","tone":"cool","shadow":"strong"},"readings":{"color":"#ffffff","tone":"dark","shadow":"soft"},"chart":{"color":"#fff8f0","tone":"warm","shadow":"none"}},"quote_position":{"x":50,"y":53},"quote_style":{"color":"#fff3d6","tone":"dark","shadow":"strong"}}`,
+	))
+	request.Header.Set("Content-Type", "application/json")
+	response := httptest.NewRecorder()
+	srv.ServeHTTP(response, request)
+	if response.Code != http.StatusOK {
+		t.Fatalf("save plugin design: got %d (%s)", response.Code, response.Body.String())
+	}
+
+	got := store.Snapshot()
+	if got.Plugins.Layout.Position != "cinematic" ||
+		got.Plugins.Layout.Items.Clock != (config.ElementPosition{X: 18, Y: 18}) ||
+		got.Plugins.Layout.Styles.Clock.Tone != "cool" ||
+		got.Plugins.Layout.Styles.Chart.Shadow != "none" ||
+		got.Plugins.Quote.Position != (config.ElementPosition{X: 50, Y: 53}) ||
+		got.Plugins.Quote.Tone != "dark" {
+		t.Fatalf("design was not applied atomically: %+v", got.Plugins)
 	}
 }
 

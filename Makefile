@@ -161,13 +161,13 @@ lint: embed-seed ## Run linters (Go, shell, workflows, and Frontend)
 	@echo "==> Linting Go code..."
 	golangci-lint run
 	@echo "==> Linting shell scripts..."
-	@command -v shellcheck >/dev/null 2>&1 && shellcheck deploy/*.sh scripts/*.sh || echo "    shellcheck not installed; skipping"
+	@if command -v shellcheck >/dev/null 2>&1; then shellcheck deploy/*.sh scripts/*.sh; else echo "    shellcheck not installed; skipping"; fi
 	@echo "==> install.sh dry-run smoke (both backends, AP on/off, unattended on/off)..."
 	@bash deploy/install.sh --dry-run --non-interactive --no-ap --no-unattended-upgrades >/dev/null 2>&1
 	@bash deploy/install.sh --dry-run --non-interactive --ssid Smoke --ap-password pw --app-password app --display-backend vcgencmd >/dev/null 2>&1
 	@echo "    install.sh dry-run OK"
 	@echo "==> Linting GitHub workflows..."
-	@command -v actionlint >/dev/null 2>&1 && actionlint || echo "    actionlint not installed; skipping"
+	@if command -v actionlint >/dev/null 2>&1; then actionlint; else echo "    actionlint not installed; skipping"; fi
 	@echo "==> Linting frontend code..."
 	cd $(UI_DIR) && npm run lint
 	cd $(UI_DIR) && npm run check

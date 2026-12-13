@@ -1023,6 +1023,30 @@ func TestPluginConfigAllowsEncodedRSS2JSONURL(t *testing.T) {
 	}
 }
 
+func TestPluginConfigSupportsExtendedFontsAndVisualStyles(t *testing.T) {
+	cfg, err := config.Load("/missing/config.toml", "/missing/overrides.toml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg.Plugins.Layout.Installed = true
+	cfg.Plugins.Layout.Position = "cinematic"
+	cfg.Plugins.Layout.Styles.Clock = config.ElementVisualStyle{
+		Color: "#e8d9ff", Tone: "cool", Shadow: "strong",
+	}
+	cfg.Plugins.Quote.Installed = true
+	cfg.Plugins.Quote.FontFamily = "schibsted"
+	cfg.Plugins.Quote.Tone = "warm"
+	cfg.Plugins.Quote.Shadow = "soft"
+	if err := cfg.Validate(); err != nil {
+		t.Fatalf("validate extended plugin styles: %v", err)
+	}
+
+	cfg.Plugins.Quote.FontFamily = "not-a-font"
+	if err := cfg.Validate(); err == nil {
+		t.Fatal("expected unsupported quote font to be rejected")
+	}
+}
+
 func TestPluginConfigRejectsUnsafeOrInvalidSettings(t *testing.T) {
 	cfg, err := config.Load("/missing/config.toml", "/missing/overrides.toml")
 	if err != nil {

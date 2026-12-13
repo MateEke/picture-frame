@@ -463,6 +463,26 @@
         ],
         "type": "object"
       },
+      "ElementVisualStyle": {
+        "additionalProperties": false,
+        "properties": {
+          "color": {
+            "type": "string"
+          },
+          "shadow": {
+            "type": "string"
+          },
+          "tone": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "color",
+          "tone",
+          "shadow"
+        ],
+        "type": "object"
+      },
       "ErrorDetail": {
         "additionalProperties": false,
         "properties": {
@@ -698,6 +718,26 @@
         ],
         "type": "object"
       },
+      "KioskLayoutStyles": {
+        "additionalProperties": false,
+        "properties": {
+          "chart": {
+            "$ref": "#/components/schemas/KioskVisualStyle"
+          },
+          "clock": {
+            "$ref": "#/components/schemas/KioskVisualStyle"
+          },
+          "readings": {
+            "$ref": "#/components/schemas/KioskVisualStyle"
+          }
+        },
+        "required": [
+          "clock",
+          "readings",
+          "chart"
+        ],
+        "type": "object"
+      },
       "KioskPayload": {
         "additionalProperties": false,
         "properties": {
@@ -715,6 +755,9 @@
           },
           "layout_items": {
             "$ref": "#/components/schemas/KioskLayoutItems"
+          },
+          "layout_styles": {
+            "$ref": "#/components/schemas/KioskLayoutStyles"
           },
           "locale": {
             "type": "string"
@@ -758,6 +801,7 @@
           "labels",
           "layout",
           "layout_items",
+          "layout_styles",
           "daily_quote",
           "quote_refresh_seconds",
           "quote_style",
@@ -798,13 +842,41 @@
           },
           "position": {
             "$ref": "#/components/schemas/KioskPosition"
+          },
+          "shadow": {
+            "type": "string"
+          },
+          "tone": {
+            "type": "string"
           }
         },
         "required": [
           "font_family",
           "color",
           "font_size",
-          "position"
+          "position",
+          "tone",
+          "shadow"
+        ],
+        "type": "object"
+      },
+      "KioskVisualStyle": {
+        "additionalProperties": false,
+        "properties": {
+          "color": {
+            "type": "string"
+          },
+          "shadow": {
+            "type": "string"
+          },
+          "tone": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "color",
+          "tone",
+          "shadow"
         ],
         "type": "object"
       },
@@ -845,15 +917,41 @@
               "bottom",
               "top",
               "left",
-              "custom"
+              "custom",
+              "cinematic",
+              "gallery",
+              "minimal"
             ],
             "type": "string"
+          },
+          "styles": {
+            "$ref": "#/components/schemas/LayoutVisualStyles"
           }
         },
         "required": [
           "position",
           "installed",
           "enabled"
+        ],
+        "type": "object"
+      },
+      "LayoutVisualStyles": {
+        "additionalProperties": false,
+        "properties": {
+          "chart": {
+            "$ref": "#/components/schemas/ElementVisualStyle"
+          },
+          "clock": {
+            "$ref": "#/components/schemas/ElementVisualStyle"
+          },
+          "readings": {
+            "$ref": "#/components/schemas/ElementVisualStyle"
+          }
+        },
+        "required": [
+          "clock",
+          "readings",
+          "chart"
         ],
         "type": "object"
       },
@@ -1107,8 +1205,17 @@
             "format": "int64",
             "type": "integer"
           },
+          "shadow": {
+            "type": "string"
+          },
           "show_on_frame": {
             "type": "boolean"
+          },
+          "styles": {
+            "$ref": "#/components/schemas/LayoutVisualStyles"
+          },
+          "tone": {
+            "type": "string"
           },
           "url": {
             "type": "string"
@@ -1121,6 +1228,52 @@
           "description",
           "installed",
           "enabled"
+        ],
+        "type": "object"
+      },
+      "PluginDesignDTO": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/PluginDesignDTO.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "items": {
+            "$ref": "#/components/schemas/LayoutItemsConfig"
+          },
+          "position": {
+            "enum": [
+              "bottom",
+              "top",
+              "left",
+              "custom",
+              "cinematic",
+              "gallery",
+              "minimal"
+            ],
+            "type": "string"
+          },
+          "quote_position": {
+            "$ref": "#/components/schemas/ElementPosition"
+          },
+          "quote_style": {
+            "$ref": "#/components/schemas/ElementVisualStyle"
+          },
+          "styles": {
+            "$ref": "#/components/schemas/LayoutVisualStyles"
+          }
+        },
+        "required": [
+          "position",
+          "items",
+          "styles",
+          "quote_position",
+          "quote_style"
         ],
         "type": "object"
       },
@@ -1144,7 +1297,12 @@
             "enum": [
               "sans",
               "serif",
-              "monospace"
+              "monospace",
+              "google-sans",
+              "schibsted",
+              "rounded",
+              "classic",
+              "condensed"
             ],
             "type": "string"
           },
@@ -1165,7 +1323,10 @@
               "bottom",
               "top",
               "left",
-              "custom"
+              "custom",
+              "cinematic",
+              "gallery",
+              "minimal"
             ],
             "type": "string"
           },
@@ -1181,8 +1342,29 @@
             "minimum": 1,
             "type": "integer"
           },
+          "shadow": {
+            "enum": [
+              "none",
+              "soft",
+              "strong"
+            ],
+            "type": "string"
+          },
           "show_on_frame": {
             "type": "boolean"
+          },
+          "styles": {
+            "$ref": "#/components/schemas/LayoutVisualStyles"
+          },
+          "tone": {
+            "enum": [
+              "none",
+              "dark",
+              "light",
+              "warm",
+              "cool"
+            ],
+            "type": "string"
           },
           "url": {
             "type": "string"
@@ -1281,6 +1463,12 @@
             "description": "Refresh interval, e.g. 6h",
             "type": "string"
           },
+          "shadow": {
+            "type": "string"
+          },
+          "tone": {
+            "type": "string"
+          },
           "url": {
             "type": "string"
           }
@@ -1301,6 +1489,9 @@
       "Sample": {
         "additionalProperties": false,
         "properties": {
+          "kind": {
+            "type": "string"
+          },
           "label": {
             "type": "string"
           },
@@ -1318,6 +1509,7 @@
         },
         "required": [
           "timestamp",
+          "kind",
           "source",
           "label",
           "value"
@@ -2592,6 +2784,50 @@
         "summary": "Fetch the currently configured daily quote"
       }
     },
+    "/api/plugins/design": {
+      "put": {
+        "operationId": "update-plugin-design",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PluginDesignDTO"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PluginDTO"
+                  },
+                  "type": [
+                    "array",
+                    "null"
+                  ]
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Update kiosk element positions and visual styles"
+      }
+    },
     "/api/plugins/temperature-history/history": {
       "get": {
         "operationId": "get-temperature-history",
@@ -2616,6 +2852,18 @@
               "maximum": 120,
               "minimum": 0,
               "type": "integer"
+            }
+          },
+          {
+            "explode": false,
+            "in": "query",
+            "name": "kind",
+            "schema": {
+              "enum": [
+                "temperature",
+                "humidity"
+              ],
+              "type": "string"
             }
           }
         ],
@@ -2647,7 +2895,7 @@
             "description": "Error"
           }
         },
-        "summary": "Get historical temperature samples"
+        "summary": "Get historical temperature and humidity samples"
       }
     },
     "/api/plugins/{pluginID}": {

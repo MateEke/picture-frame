@@ -3,6 +3,7 @@ package httpapi
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -20,17 +21,20 @@ import (
 
 type PluginDTO struct {
 	plugins.Descriptor
-	Position      string                    `json:"position,omitempty"`
-	Items         *config.LayoutItemsConfig `json:"items,omitempty"`
-	URL           string                    `json:"url,omitempty"`
-	JSONPath      string                    `json:"json_path,omitempty"`
-	Refresh       string                    `json:"refresh,omitempty"`
-	FontFamily    string                    `json:"font_family,omitempty"`
-	Color         string                    `json:"color,omitempty"`
-	FontSize      float64                   `json:"font_size,omitempty"`
-	QuotePosition *config.ElementPosition   `json:"quote_position,omitempty"`
-	RetentionDays int                       `json:"retention_days,omitempty"`
-	ShowOnFrame   *bool                     `json:"show_on_frame,omitempty"`
+	Position      string                     `json:"position,omitempty"`
+	Items         *config.LayoutItemsConfig  `json:"items,omitempty"`
+	Styles        *config.LayoutVisualStyles `json:"styles,omitempty"`
+	URL           string                     `json:"url,omitempty"`
+	JSONPath      string                     `json:"json_path,omitempty"`
+	Refresh       string                     `json:"refresh,omitempty"`
+	FontFamily    string                     `json:"font_family,omitempty"`
+	Color         string                     `json:"color,omitempty"`
+	FontSize      float64                    `json:"font_size,omitempty"`
+	QuotePosition *config.ElementPosition    `json:"quote_position,omitempty"`
+	RetentionDays int                        `json:"retention_days,omitempty"`
+	ShowOnFrame   *bool                      `json:"show_on_frame,omitempty"`
+	Tone          string                     `json:"tone,omitempty"`
+	Shadow        string                     `json:"shadow,omitempty"`
 }
 
 type getPluginsOutput struct {
@@ -48,17 +52,32 @@ type pluginSettingsInput struct {
 }
 
 type PluginSettingsDTO struct {
-	Position      string                    `json:"position,omitempty" enum:"bottom,top,left,custom"`
-	Items         *config.LayoutItemsConfig `json:"items,omitempty"`
-	URL           string                    `json:"url,omitempty"`
-	JSONPath      string                    `json:"json_path,omitempty"`
-	Refresh       string                    `json:"refresh,omitempty"`
-	FontFamily    string                    `json:"font_family,omitempty" enum:"sans,serif,monospace"`
-	Color         string                    `json:"color,omitempty" pattern:"^#[0-9a-fA-F]{6}$"`
-	FontSize      *float64                  `json:"font_size,omitempty" minimum:"0.75" maximum:"4"`
-	QuotePosition *config.ElementPosition   `json:"quote_position,omitempty"`
-	RetentionDays int                       `json:"retention_days,omitempty" minimum:"1" maximum:"30"`
-	ShowOnFrame   *bool                     `json:"show_on_frame,omitempty"`
+	Position      string                     `json:"position,omitempty" enum:"bottom,top,left,custom,cinematic,gallery,minimal"`
+	Items         *config.LayoutItemsConfig  `json:"items,omitempty"`
+	Styles        *config.LayoutVisualStyles `json:"styles,omitempty"`
+	URL           string                     `json:"url,omitempty"`
+	JSONPath      string                     `json:"json_path,omitempty"`
+	Refresh       string                     `json:"refresh,omitempty"`
+	FontFamily    string                     `json:"font_family,omitempty" enum:"sans,serif,monospace,google-sans,schibsted,rounded,classic,condensed"`
+	Color         string                     `json:"color,omitempty" pattern:"^#[0-9a-fA-F]{6}$"`
+	FontSize      *float64                   `json:"font_size,omitempty" minimum:"0.75" maximum:"4"`
+	QuotePosition *config.ElementPosition    `json:"quote_position,omitempty"`
+	RetentionDays int                        `json:"retention_days,omitempty" minimum:"1" maximum:"30"`
+	ShowOnFrame   *bool                      `json:"show_on_frame,omitempty"`
+	Tone          string                     `json:"tone,omitempty" enum:"none,dark,light,warm,cool"`
+	Shadow        string                     `json:"shadow,omitempty" enum:"none,soft,strong"`
+}
+
+type PluginDesignDTO struct {
+	Position      string                    `json:"position" enum:"bottom,top,left,custom,cinematic,gallery,minimal"`
+	Items         config.LayoutItemsConfig  `json:"items"`
+	Styles        config.LayoutVisualStyles `json:"styles"`
+	QuotePosition config.ElementPosition    `json:"quote_position"`
+	QuoteStyle    config.ElementVisualStyle `json:"quote_style"`
+}
+
+type pluginDesignInput struct {
+	Body PluginDesignDTO
 }
 
 type pluginMutationOutput struct {
@@ -66,8 +85,9 @@ type pluginMutationOutput struct {
 }
 
 type historyInput struct {
-	Hours int `query:"hours" minimum:"1" maximum:"720"`
-	Limit int `query:"limit" required:"false" minimum:"0" maximum:"120"`
+	Hours int    `query:"hours" minimum:"1" maximum:"720"`
+	Limit int    `query:"limit" required:"false" minimum:"0" maximum:"120"`
+	Kind  string `query:"kind" required:"false" enum:"temperature,humidity"`
 }
 
 type historyOutput struct {
@@ -91,6 +111,7 @@ var pluginAPIs = map[string]pluginAPI{
 			return PluginDTO{
 				Position: cfg.Plugins.Layout.Position,
 				Items:    layoutItemsPointer(cfg.Plugins.Layout.Items),
+				Styles:   layoutStylesPointer(cfg.Plugins.Layout.Styles),
 			}
 		},
 		update: updateLayoutSettings,
@@ -105,6 +126,8 @@ var pluginAPIs = map[string]pluginAPI{
 				Color:         cfg.Plugins.Quote.Color,
 				FontSize:      cfg.Plugins.Quote.FontSize,
 				QuotePosition: positionPointer(cfg.Plugins.Quote.Position),
+				Tone:          cfg.Plugins.Quote.Tone,
+				Shadow:        cfg.Plugins.Quote.Shadow,
 			}
 		},
 		update: updateQuoteSettings,
@@ -144,6 +167,16 @@ func (s *server) registerPluginRoutes(api huma.API) {
 	})
 
 	huma.Register(api, huma.Operation{
+		OperationID:  "update-plugin-design",
+		Method:       http.MethodPut,
+		Path:         "/api/plugins/design",
+		Summary:      "Update kiosk element positions and visual styles",
+		MaxBodyBytes: 16 * 1024,
+	}, func(_ context.Context, input *pluginDesignInput) (*pluginMutationOutput, error) {
+		return s.handlePluginDesign(input)
+	})
+
+	huma.Register(api, huma.Operation{
 		OperationID:  "update-plugin-settings",
 		Method:       http.MethodPut,
 		Path:         "/api/plugins/{pluginID}",
@@ -157,7 +190,7 @@ func (s *server) registerPluginRoutes(api huma.API) {
 		OperationID: "get-temperature-history",
 		Method:      http.MethodGet,
 		Path:        "/api/plugins/temperature-history/history",
-		Summary:     "Get historical temperature samples",
+		Summary:     "Get historical temperature and humidity samples",
 	}, func(_ context.Context, input *historyInput) (*historyOutput, error) {
 		if s.history == nil {
 			return nil, huma.Error503ServiceUnavailable("temperature history is not available")
@@ -175,7 +208,11 @@ func (s *server) registerPluginRoutes(api huma.API) {
 		if input.Limit < 0 || input.Limit > 120 {
 			return nil, huma.Error422UnprocessableEntity("limit must be between 0 and 120")
 		}
-		return &historyOutput{Body: s.history.QueryDownsampled(time.Now().Add(-time.Duration(input.Hours)*time.Hour), input.Limit)}, nil
+		return &historyOutput{Body: s.history.QueryKindDownsampled(
+			time.Now().Add(-time.Duration(input.Hours)*time.Hour),
+			input.Limit,
+			input.Kind,
+		)}, nil
 	})
 
 	huma.Register(api, huma.Operation{
@@ -269,6 +306,38 @@ func (s *server) handlePluginSettings(input *pluginSettingsInput) (*pluginMutati
 	return &pluginMutationOutput{Body: pluginDTOs(s.store.Snapshot())}, nil
 }
 
+func (s *server) handlePluginDesign(input *pluginDesignInput) (*pluginMutationOutput, error) {
+	if s.store == nil {
+		return nil, huma.Error503ServiceUnavailable("plugin management is not configured")
+	}
+	var invalid error
+	if err := s.store.Update(func(c *config.Config) error {
+		c.Plugins.Layout.Position = input.Body.Position
+		c.Plugins.Layout.Items = input.Body.Items
+		c.Plugins.Layout.Styles = input.Body.Styles
+		c.Plugins.Quote.Position = input.Body.QuotePosition
+		c.Plugins.Quote.Color = input.Body.QuoteStyle.Color
+		c.Plugins.Quote.Tone = input.Body.QuoteStyle.Tone
+		c.Plugins.Quote.Shadow = input.Body.QuoteStyle.Shadow
+		c.Normalize()
+		if err := c.Validate(); err != nil {
+			invalid = err
+			return err
+		}
+		return nil
+	}); err != nil {
+		if invalid != nil {
+			return nil, huma.Error422UnprocessableEntity("invalid plugin design: " + invalid.Error())
+		}
+		return nil, huma.Error500InternalServerError("failed to save plugin design: " + err.Error())
+	}
+	if err := s.applyPluginRuntimeState(); err != nil {
+		return nil, huma.Error500InternalServerError("design saved but history storage could not be updated: " + err.Error())
+	}
+	s.publishKioskConfig()
+	return &pluginMutationOutput{Body: pluginDTOs(s.store.Snapshot())}, nil
+}
+
 func updatePluginLifecycle(cfg *config.PluginsConfig, id, action string) error {
 	definition, ok := plugins.Find(id)
 	if !ok || definition.Lifecycle == nil {
@@ -307,6 +376,9 @@ func updateLayoutSettings(c *config.Config, input PluginSettingsDTO) error {
 	if input.Items != nil {
 		c.Plugins.Layout.Items = *input.Items
 	}
+	if input.Styles != nil {
+		c.Plugins.Layout.Styles = *input.Styles
+	}
 	return nil
 }
 
@@ -335,6 +407,12 @@ func updateQuoteSettings(c *config.Config, input PluginSettingsDTO) error {
 	}
 	if input.QuotePosition != nil {
 		c.Plugins.Quote.Position = *input.QuotePosition
+	}
+	if input.Tone != "" {
+		c.Plugins.Quote.Tone = input.Tone
+	}
+	if input.Shadow != "" {
+		c.Plugins.Quote.Shadow = input.Shadow
 	}
 	return nil
 }
@@ -412,41 +490,45 @@ func (s *server) handleDailyQuote(ctx context.Context) (*quoteOutput, error) {
 
 func extractQuote(body []byte, path string) (string, error) {
 	var value any
-	if err := json.Unmarshal(body, &value); err == nil {
-		if text, ok := value.(string); ok {
-			return validateQuoteText(text)
+	if err := json.Unmarshal(body, &value); err != nil {
+		if path != "" {
+			return "", fmt.Errorf("quote response is not valid JSON for configured path %q", path)
 		}
-		if path == "" {
-			path = "quote"
-		}
-		for _, part := range strings.Split(path, ".") {
-			switch current := value.(type) {
-			case map[string]any:
-				next, ok := current[part]
-				if !ok {
-					return "", fmt.Errorf("quote JSON path %q was not found", path)
-				}
-				value = next
-			case []any:
-				index, err := strconv.Atoi(part)
-				if err != nil || index < 0 || index >= len(current) {
-					return "", fmt.Errorf("quote JSON path %q has an invalid array index %q", path, part)
-				}
-				value = current[index]
-			default:
-				return "", fmt.Errorf("quote JSON path %q does not resolve through an object or array", path)
-			}
-		}
-		text, ok := value.(string)
-		if !ok {
-			return "", fmt.Errorf("quote JSON path %q must resolve to text", path)
-		}
+		return validateQuoteText(string(body))
+	}
+	return extractJSONQuote(value, path)
+}
+
+func extractJSONQuote(value any, path string) (string, error) {
+	if text, ok := value.(string); ok {
 		return validateQuoteText(text)
 	}
-	if path != "" {
-		return "", fmt.Errorf("quote response is not valid JSON for configured path %q", path)
+	if path == "" {
+		path = "quote"
 	}
-	return validateQuoteText(string(body))
+	for _, part := range strings.Split(path, ".") {
+		switch current := value.(type) {
+		case map[string]any:
+			next, ok := current[part]
+			if !ok {
+				return "", fmt.Errorf("quote JSON path %q was not found", path)
+			}
+			value = next
+		case []any:
+			index, err := strconv.Atoi(part)
+			if err != nil || index < 0 || index >= len(current) {
+				return "", fmt.Errorf("quote JSON path %q has an invalid array index %q", path, part)
+			}
+			value = current[index]
+		default:
+			return "", fmt.Errorf("quote JSON path %q does not resolve through an object or array", path)
+		}
+	}
+	text, ok := value.(string)
+	if !ok {
+		return "", fmt.Errorf("quote JSON path %q must resolve to text", path)
+	}
+	return validateQuoteText(text)
 }
 
 func validateQuoteText(text string) (string, error) {
@@ -472,7 +554,7 @@ func plainText(markup string) string {
 				text.WriteByte(' ')
 			}
 		case xhtml.ErrorToken:
-			if tokenizer.Err() == io.EOF {
+			if errors.Is(tokenizer.Err(), io.EOF) {
 				return strings.Join(strings.Fields(text.String()), " ")
 			}
 			return strings.Join(strings.Fields(markup), " ")

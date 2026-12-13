@@ -238,72 +238,117 @@ func (w WeatherConfig) validate() error {
 }
 
 func (p PluginsConfig) validate() error {
-	if p.Layout.Enabled && !p.Layout.Installed {
+	if err := p.Layout.validate(); err != nil {
+		return err
+	}
+	if err := p.Quote.validate(); err != nil {
+		return err
+	}
+	return p.History.validate()
+}
+
+func (p LayoutPluginConfig) validate() error {
+	if p.Enabled && !p.Installed {
 		return fmt.Errorf("layout plugin cannot be enabled before installation")
 	}
-	if p.Layout.Installed {
-		switch p.Layout.Position {
-		case "bottom", "top", "left", "custom":
+	if p.Installed {
+		switch p.Position {
+		case "bottom", "top", "left", "custom", "cinematic", "gallery", "minimal":
 		default:
-			return fmt.Errorf("layout.position must be bottom, top, left or custom")
+			return fmt.Errorf("layout.position must be a supported preset or custom")
 		}
 		for _, item := range []struct {
 			name     string
 			position ElementPosition
 		}{
-			{name: "clock", position: p.Layout.Items.Clock},
-			{name: "readings", position: p.Layout.Items.Readings},
-			{name: "chart", position: p.Layout.Items.Chart},
+			{name: "clock", position: p.Items.Clock},
+			{name: "readings", position: p.Items.Readings},
+			{name: "chart", position: p.Items.Chart},
 		} {
 			if err := item.position.validate(item.name); err != nil {
 				return fmt.Errorf("layout.items: %w", err)
 			}
 		}
+		for _, item := range []struct {
+			name  string
+			style ElementVisualStyle
+		}{
+			{name: "clock", style: p.Styles.Clock},
+			{name: "readings", style: p.Styles.Readings},
+			{name: "chart", style: p.Styles.Chart},
+		} {
+			if err := item.style.validate(item.name); err != nil {
+				return fmt.Errorf("layout.styles: %w", err)
+			}
+		}
 	}
+	return nil
+}
 
-	if p.Quote.Enabled && !p.Quote.Installed {
+func (p QuotePluginConfig) validate() error {
+	if p.Enabled && !p.Installed {
 		return fmt.Errorf("daily_quote plugin cannot be enabled before installation")
 	}
-	if p.Quote.URL != "" {
-		u, err := url.ParseRequestURI(p.Quote.URL)
+	if p.URL != "" {
+		u, err := url.ParseRequestURI(p.URL)
 		if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Hostname() == "" || u.User != nil {
 			return fmt.Errorf("daily_quote.url must be an absolute HTTP(S) URL without embedded credentials")
 		}
 	}
-	if p.Quote.Enabled && p.Quote.URL == "" {
+	if p.Enabled && p.URL == "" {
 		return fmt.Errorf("daily_quote.url is required when the plugin is enabled")
 	}
-	if p.Quote.Installed && p.Quote.JSONPath != "" && len(p.Quote.JSONPath) > 128 {
+	if p.Installed && p.JSONPath != "" && len(p.JSONPath) > 128 {
 		return fmt.Errorf("daily_quote.json_path must be 128 characters or fewer")
 	}
-	if p.Quote.Installed {
-		switch p.Quote.FontFamily {
-		case "sans", "serif", "monospace":
+	if p.Installed {
+		switch p.FontFamily {
+		case "sans", "serif", "monospace", "google-sans", "schibsted", "rounded", "classic", "condensed":
 		default:
-			return fmt.Errorf("daily_quote.font_family must be sans, serif or monospace")
+			return fmt.Errorf("daily_quote.font_family is not supported")
 		}
-		if len(p.Quote.Color) != 7 || p.Quote.Color[0] != '#' {
-			return fmt.Errorf("daily_quote.color must be a six-digit hex color")
-		}
-		if _, err := strconv.ParseUint(p.Quote.Color[1:], 16, 24); err != nil {
-			return fmt.Errorf("daily_quote.color must be a six-digit hex color")
-		}
-		if p.Quote.FontSize < 0.75 || p.Quote.FontSize > 4 {
+		if p.FontSize < 0.75 || p.FontSize > 4 {
 			return fmt.Errorf("daily_quote.font_size must be between 0.75 and 4 rem")
 		}
-		if err := p.Quote.Position.validate("quote"); err != nil {
+		if err := p.Position.validate("quote"); err != nil {
+			return fmt.Errorf("daily_quote: %w", err)
+		}
+		if err := (ElementVisualStyle{Color: p.Color, Tone: p.Tone, Shadow: p.Shadow}).validate("quote"); err != nil {
 			return fmt.Errorf("daily_quote: %w", err)
 		}
 	}
-	if p.Quote.Installed && (p.Quote.Refresh.Duration < time.Minute || p.Quote.Refresh.Duration > 24*time.Hour) {
+	if p.Installed && (p.Refresh.Duration < time.Minute || p.Refresh.Duration > 24*time.Hour) {
 		return fmt.Errorf("daily_quote.refresh must be between 1m and 24h")
 	}
+	return nil
+}
 
-	if p.History.Enabled && !p.History.Installed {
+func (p HistoryPluginConfig) validate() error {
+	if p.Enabled && !p.Installed {
 		return fmt.Errorf("temperature_history plugin cannot be enabled before installation")
 	}
-	if p.History.Installed && (p.History.RetentionDays < 1 || p.History.RetentionDays > 30) {
+	if p.Installed && (p.RetentionDays < 1 || p.RetentionDays > 30) {
 		return fmt.Errorf("temperature_history.retention_days must be between 1 and 30")
+	}
+	return nil
+}
+
+func (s ElementVisualStyle) validate(name string) error {
+	if len(s.Color) != 7 || s.Color[0] != '#' {
+		return fmt.Errorf("%s color must be a six-digit hex color", name)
+	}
+	if _, err := strconv.ParseUint(s.Color[1:], 16, 24); err != nil {
+		return fmt.Errorf("%s color must be a six-digit hex color", name)
+	}
+	switch s.Tone {
+	case "none", "dark", "light", "warm", "cool":
+	default:
+		return fmt.Errorf("%s tone must be none, dark, light, warm or cool", name)
+	}
+	switch s.Shadow {
+	case "none", "soft", "strong":
+	default:
+		return fmt.Errorf("%s shadow must be none, soft or strong", name)
 	}
 	return nil
 }

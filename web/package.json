@@ -73,7 +73,8 @@
 		},
 		"@hey-api/shared": {
 			"cross-spawn": "^7.1.1"
-		}
+		},
+		"minimatch": "^11.0.13"
 	},
 	"imports": {
 		"#lib/*": "./src/lib/*"

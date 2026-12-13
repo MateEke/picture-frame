@@ -246,7 +246,7 @@ resolve_release() {
     RELEASE_JSON="$(gh_curl "$api")" || err "could not query the release from $REPO"
     if [ "$VERSION" = "latest" ]; then
         # || true: an absent tag_name fails the pipeline, aborting before the check under set -e.
-        RELEASE_TAG="$(printf '%s' "$RELEASE_JSON" | grep -m1 '"tag_name"' \
+        RELEASE_TAG="$(grep -m1 '"tag_name"' <<<"$RELEASE_JSON" \
             | sed -E 's/.*"tag_name":[[:space:]]*"([^"]+)".*/\1/' || true)"
         [ -n "$RELEASE_TAG" ] || err "could not parse the latest release tag from $REPO (rate-limited? try --version)"
     else

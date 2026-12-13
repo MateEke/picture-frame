@@ -1,4 +1,8 @@
 @import '@fontsource-variable/schibsted-grotesk';
+@import '@fontsource/google-sans/latin-400.css';
+@import '@fontsource/google-sans/latin-ext-400.css';
+@import '@fontsource/google-sans/latin-500.css';
+@import '@fontsource/google-sans/latin-ext-500.css';
 @import 'tailwindcss';
 
 @theme {

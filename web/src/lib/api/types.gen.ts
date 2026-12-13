@@ -160,6 +160,12 @@ export type ElementPosition = {
     y: number;
 };
 
+export type ElementVisualStyle = {
+    color: string;
+    shadow: string;
+    tone: string;
+};
+
 export type ErrorDetail = {
     /**
      * Where the error occurred, e.g. 'body.items[3].tags' or 'path.thing-id'
@@ -268,12 +274,19 @@ export type KioskLayoutItems = {
     readings: KioskPosition;
 };
 
+export type KioskLayoutStyles = {
+    chart: KioskVisualStyle;
+    clock: KioskVisualStyle;
+    readings: KioskVisualStyle;
+};
+
 export type KioskPayload = {
     daily_quote: boolean;
     hide_clock_date: boolean;
     labels: KioskLabels;
     layout: string;
     layout_items: KioskLayoutItems;
+    layout_styles: KioskLayoutStyles;
     locale: string;
     quote_refresh_seconds: number;
     quote_style: KioskQuoteStyle;
@@ -294,6 +307,14 @@ export type KioskQuoteStyle = {
     font_family: string;
     font_size: number;
     position: KioskPosition;
+    shadow: string;
+    tone: string;
+};
+
+export type KioskVisualStyle = {
+    color: string;
+    shadow: string;
+    tone: string;
 };
 
 export type LayoutItemsConfig = {
@@ -306,7 +327,14 @@ export type LayoutPluginDto = {
     enabled: boolean;
     installed: boolean;
     items?: LayoutItemsConfig;
-    position: 'bottom' | 'top' | 'left' | 'custom';
+    position: 'bottom' | 'top' | 'left' | 'custom' | 'cinematic' | 'gallery' | 'minimal';
+    styles?: LayoutVisualStyles;
+};
+
+export type LayoutVisualStyles = {
+    chart: ElementVisualStyle;
+    clock: ElementVisualStyle;
+    readings: ElementVisualStyle;
 };
 
 export type LibraryDto = {
@@ -416,8 +444,23 @@ export type PluginDto = {
     quote_position?: ElementPosition;
     refresh?: string;
     retention_days?: number;
+    shadow?: string;
     show_on_frame?: boolean;
+    styles?: LayoutVisualStyles;
+    tone?: string;
     url?: string;
+};
+
+export type PluginDesignDto = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    items: LayoutItemsConfig;
+    position: 'bottom' | 'top' | 'left' | 'custom' | 'cinematic' | 'gallery' | 'minimal';
+    quote_position: ElementPosition;
+    quote_style: ElementVisualStyle;
+    styles: LayoutVisualStyles;
 };
 
 export type PluginSettingsDto = {
@@ -426,15 +469,18 @@ export type PluginSettingsDto = {
      */
     readonly $schema?: string;
     color?: string;
-    font_family?: 'sans' | 'serif' | 'monospace';
+    font_family?: 'sans' | 'serif' | 'monospace' | 'google-sans' | 'schibsted' | 'rounded' | 'classic' | 'condensed';
     font_size?: number;
     items?: LayoutItemsConfig;
     json_path?: string;
-    position?: 'bottom' | 'top' | 'left' | 'custom';
+    position?: 'bottom' | 'top' | 'left' | 'custom' | 'cinematic' | 'gallery' | 'minimal';
     quote_position?: ElementPosition;
     refresh?: string;
     retention_days?: number;
+    shadow?: 'none' | 'soft' | 'strong';
     show_on_frame?: boolean;
+    styles?: LayoutVisualStyles;
+    tone?: 'none' | 'dark' | 'light' | 'warm' | 'cool';
     url?: string;
 };
 
@@ -472,6 +518,8 @@ export type QuotePluginDto = {
      * Refresh interval, e.g. 6h
      */
     refresh: string;
+    shadow?: string;
+    tone?: string;
     url: string;
 };
 
@@ -480,6 +528,7 @@ export type ReadyEvent = {
 };
 
 export type Sample = {
+    kind: string;
     label: string;
     source: string;
     timestamp: string;
@@ -942,17 +991,28 @@ export type LoginRequestWritable = {
     password: string;
 };
 
+export type PluginDesignDtoWritable = {
+    items: LayoutItemsConfig;
+    position: 'bottom' | 'top' | 'left' | 'custom' | 'cinematic' | 'gallery' | 'minimal';
+    quote_position: ElementPosition;
+    quote_style: ElementVisualStyle;
+    styles: LayoutVisualStyles;
+};
+
 export type PluginSettingsDtoWritable = {
     color?: string;
-    font_family?: 'sans' | 'serif' | 'monospace';
+    font_family?: 'sans' | 'serif' | 'monospace' | 'google-sans' | 'schibsted' | 'rounded' | 'classic' | 'condensed';
     font_size?: number;
     items?: LayoutItemsConfig;
     json_path?: string;
-    position?: 'bottom' | 'top' | 'left' | 'custom';
+    position?: 'bottom' | 'top' | 'left' | 'custom' | 'cinematic' | 'gallery' | 'minimal';
     quote_position?: ElementPosition;
     refresh?: string;
     retention_days?: number;
+    shadow?: 'none' | 'soft' | 'strong';
     show_on_frame?: boolean;
+    styles?: LayoutVisualStyles;
+    tone?: 'none' | 'dark' | 'light' | 'warm' | 'cool';
     url?: string;
 };
 
@@ -1554,12 +1614,38 @@ export type GetDailyQuoteResponses = {
 
 export type GetDailyQuoteResponse = GetDailyQuoteResponses[keyof GetDailyQuoteResponses];
 
+export type UpdatePluginDesignData = {
+    body: PluginDesignDtoWritable;
+    path?: never;
+    query?: never;
+    url: '/api/plugins/design';
+};
+
+export type UpdatePluginDesignErrors = {
+    /**
+     * Error
+     */
+    default: ErrorModel;
+};
+
+export type UpdatePluginDesignError = UpdatePluginDesignErrors[keyof UpdatePluginDesignErrors];
+
+export type UpdatePluginDesignResponses = {
+    /**
+     * OK
+     */
+    200: Array<PluginDto> | null;
+};
+
+export type UpdatePluginDesignResponse = UpdatePluginDesignResponses[keyof UpdatePluginDesignResponses];
+
 export type GetTemperatureHistoryData = {
     body?: never;
     path?: never;
     query?: {
         hours?: number;
         limit?: number;
+        kind?: 'temperature' | 'humidity';
     };
     url: '/api/plugins/temperature-history/history';
 };
