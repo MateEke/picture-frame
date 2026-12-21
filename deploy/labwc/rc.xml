@@ -1,16 +1,24 @@
 <?xml version="1.0"?>
 <!--
-  labwc doesn't auto-fullscreen its client (cage did), so this rule does, and
-  hides the pointer. "Fullscreen" is NOT a valid action — it's ToggleFullscreen.
+  Render the kiosk as a centered, borderless window sized by the browser
+  launcher. Normally that is the panel's native mode, so it fills the output;
+  KIOSK_VIEW_WIDTH/HEIGHT (see kiosk-browser.service) can size it to a
+  sub-region and leave the rest of the output black. "Fullscreen" is NOT a
+  valid action — it's ToggleFullscreen, which is deliberately omitted here.
   HideCursor (labwc >= 0.8) hides until next motion; on a no-input frame, forever.
 -->
 <labwc_config>
   <core>
     <reuseOutputMode>yes</reuseOutputMode>
   </core>
+  <placement>
+    <policy>center</policy>
+  </placement>
+  <theme>
+    <keepBorder>no</keepBorder>
+  </theme>
   <windowRules>
     <windowRule identifier="*" serverDecoration="no">
-      <action name="ToggleFullscreen"/>
       <action name="HideCursor"/>
     </windowRule>
   </windowRules>

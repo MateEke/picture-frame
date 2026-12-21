@@ -1,12 +1,12 @@
 #!/bin/sh
-# Launch cog sized to the panel's native resolution.
+# Launch cog sized to the panel's native resolution, or to KIOSK_VIEW_WIDTH/
+# KIOSK_VIEW_HEIGHT when both are set (a centered sub-region of the output).
 #
-# labwc fullscreens cog via a windowRule only when the panel is on. If cog
-# (re)starts while the panel is DPMS-off, labwc can't resolve the output and
-# cog falls back to 1024x768, stuck that way after wake. Setting
-# COG_PLATFORM_WL_VIEW_WIDTH/HEIGHT bypasses the windowRule dependency, the
-# connector reports its mode even while DPMS-off, and detection at launch means
-# no stale value. Falls back to cog's default if detection fails.
+# Setting COG_PLATFORM_WL_VIEW_WIDTH/HEIGHT at launch avoids depending on a
+# windowRule to size the window: the connector reports its mode even while the
+# panel is DPMS-off, and detection at launch means no stale value after a
+# browser restart. Falls back to cog's default if detection fails and no
+# override is set.
 set -eu
 
 # The output the backend drives comes first. Older backends write no output file.
@@ -39,6 +39,14 @@ if [ -n "${COG_PLATFORM_WL_VIEW_WIDTH:-}" ]; then
         COG_PLATFORM_WL_VIEW_HEIGHT="$swap"
         ;;
     esac
+fi
+
+# Optional fixed kiosk viewport (logical size, after rotation).
+# Takes precedence over the detected native mode.
+if [ -n "${KIOSK_VIEW_WIDTH:-}" ] && [ -n "${KIOSK_VIEW_HEIGHT:-}" ]; then
+    COG_PLATFORM_WL_VIEW_WIDTH="$KIOSK_VIEW_WIDTH"
+    COG_PLATFORM_WL_VIEW_HEIGHT="$KIOSK_VIEW_HEIGHT"
+    export COG_PLATFORM_WL_VIEW_WIDTH COG_PLATFORM_WL_VIEW_HEIGHT
 fi
 
 # --webprocess-failure=restart recovers a renderer crash in place (no remap/flash).

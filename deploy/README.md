@@ -28,6 +28,13 @@ layout (a modeset flash plus view-placement errors).
 
 ## Notes and gotchas
 
+- **Kiosk viewport / panel inset.** By default cog fills the panel's native mode. To render into a
+  centered sub-region of the output (for example to stay inside a TV's overscan without changing
+  the output mode), uncomment `KIOSK_VIEW_WIDTH` and `KIOSK_VIEW_HEIGHT` in
+  `kiosk-browser.service` and restart it. Values are logical pixels after `display.rotation`, so
+  swap width and height at 90/270. The kiosk reports the real viewport aspect, so split-screen
+  pairing follows the sub-region. The window is borderless and centered by labwc; the rest of the
+  panel is the compositor background.
 - **Shared socket.** Both the browser and backend point at `XDG_RUNTIME_DIR=/run/picture-frame` and
   `WAYLAND_DISPLAY=wayland-0`, the socket labwc creates. If `ls /run/picture-frame` shows a different
   name, update `WAYLAND_DISPLAY` in `kiosk-browser.service` and `kiosk-backend.service`.

@@ -19,7 +19,7 @@ Environment=XDG_RUNTIME_DIR=/run/picture-frame
 
 # Clear a stale socket from a crashed instance so the new one is wayland-0.
 ExecStartPre=/bin/sh -c 'rm -f "$XDG_RUNTIME_DIR"/wayland-*'
-# rc.xml: fullscreen + hide cursor.
+# rc.xml: centered borderless kiosk + hide cursor.
 ExecStart=/usr/bin/labwc -C @@INSTALL_DIR@@/labwc
 
 Restart=on-failure
