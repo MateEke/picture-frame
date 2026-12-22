@@ -19,6 +19,7 @@ concurrency:
 jobs:
   lint:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
 
@@ -56,6 +57,7 @@ jobs:
 
   test:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
 
@@ -78,12 +80,12 @@ jobs:
         uses: actions/cache@v6
         with:
           path: ~/.cache/ms-playwright
-          key: playwright-shell-${{ hashFiles('web/package-lock.json') }}
+          key: playwright-chromium-shell-${{ hashFiles('web/package-lock.json') }}
 
       # The Vitest browser project (sse tests) runs in Chromium's headless shell.
       - name: Install Chromium headless shell
         working-directory: web
-        run: npx playwright install --with-deps --only-shell
+        run: npx playwright install --with-deps --only-shell chromium
 
       - name: Tests (Go coverage gate + Vitest)
         run: make test
@@ -91,6 +93,7 @@ jobs:
   # Fails when the committed OpenAPI spec / generated TS client is stale.
   codegen:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
 
@@ -115,6 +118,7 @@ jobs:
   # `npm run build`), so only the embed dir is seeded here.
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
         with:
@@ -135,6 +139,7 @@ jobs:
 
   e2e:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
@@ -196,6 +201,7 @@ jobs:
   mutation:
     if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
         with:
@@ -219,12 +225,12 @@ jobs:
         uses: actions/cache@v6
         with:
           path: ~/.cache/ms-playwright
-          key: playwright-shell-${{ hashFiles('web/package-lock.json') }}
+          key: playwright-chromium-shell-${{ hashFiles('web/package-lock.json') }}
 
       # Stryker's client config drives the Vitest browser project (Chromium headless shell).
       - name: Install Chromium headless shell
         working-directory: web
-        run: npx playwright install --with-deps --only-shell
+        run: npx playwright install --with-deps --only-shell chromium
 
       # v2: drops results recorded while the vitest-runner separator bug (#117) was live.
       # Split restore/save so the incremental cache persists even when the score gate
@@ -261,6 +267,7 @@ jobs:
   # Known-CVE gate: govulncheck (reachable Go) + osv-scanner on the bundled-npm SBOM.
   vuln:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
 
