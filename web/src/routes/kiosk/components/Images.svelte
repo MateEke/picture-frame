@@ -34,7 +34,7 @@
 
 <!-- Manual crossfade, not transition:fade: the Pi Zero animates it too choppily. -->
 <Slide
-	class="fixed top-0 left-0 transform-gpu"
+	class="absolute top-0 left-0 transform-gpu"
 	data-testid="kiosk-slide-bottom"
 	images={bottomNames}
 	testId="kiosk-img-bottom"
@@ -44,7 +44,7 @@
 
 <Slide
 	class={[
-		'fixed top-0 left-0 transform-gpu will-change-[opacity]',
+		'absolute top-0 left-0 transform-gpu will-change-[opacity]',
 		fader.transitioning ? 'transition-opacity duration-3000 ease-in-out' : ''
 	]}
 	data-testid="kiosk-slide-top"

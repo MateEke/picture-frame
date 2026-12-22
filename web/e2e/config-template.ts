@@ -1,3 +1,5 @@
+export type Margins = [top: number, right: number, bottom: number, left: number];
+
 export type ConfigOptions = {
 	port: number;
 	imagesDir: string;
@@ -12,11 +14,15 @@ export type ConfigOptions = {
 	/** Daily screen schedule times, HH:MM. */
 	scheduleOff?: string;
 	scheduleOn?: string;
+	/** Kiosk margins in px: top, right, bottom, left. */
+	margins?: Margins;
 	/** Drop all sensors and weather so the overlay can go fully empty. */
 	minimalOverlay?: boolean;
 	/** Slideshow dwell; defaults to the fast 2s the other specs rely on. */
 	slideshowInterval?: string;
 };
+
+const EDGES = ['top', 'right', 'bottom', 'left'];
 
 // Sentinel labels the kiosk spec asserts on.
 export const LABELS = {
@@ -39,9 +45,12 @@ export function renderConfig(opts: ConfigOptions): string {
 		opts.scheduleOff || opts.scheduleOn
 			? `[display.schedule]\noff_at = "${opts.scheduleOff ?? ''}"\non_at = "${opts.scheduleOn ?? ''}"\n`
 			: '';
+	const margins = opts.margins
+		? `[display.margins]\n${opts.margins.map((px, i) => `${EDGES[i]} = ${px}\n`).join('')}`
+		: '';
 	const display = `[display]
 blank_after = "20m"
-${displayExtra}${schedule}`;
+${displayExtra}${schedule}${margins}`;
 	const slideshow = `[slideshow]
 interval   = "${opts.slideshowInterval ?? '2s'}"
 images_dir = "${opts.imagesDir}"`;

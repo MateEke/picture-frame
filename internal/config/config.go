@@ -123,6 +123,8 @@ type DisplayConfig struct {
 	// Rotation is the counter-clockwise screen rotation in degrees
 	// (0/90/180/270, wlr-randr transform semantics); wlopm only.
 	Rotation int `toml:"rotation"`
+	// Margins keep the kiosk clear of the screen edges, e.g. behind a mat.
+	Margins MarginsConfig `toml:"margins"`
 	// Locale is the BCP-47 tag the kiosk formats the clock and date with; default "en-US".
 	Locale string `toml:"locale"`
 	// HideClockDate hides the clock and date block on the kiosk.
@@ -133,6 +135,30 @@ type DisplayConfig struct {
 	// an empty string hides that caption.
 	Labels   KioskLabelsConfig `toml:"labels"`
 	Schedule ScheduleConfig    `toml:"schedule"`
+}
+
+// MarginsConfig is the empty space per screen edge, in pixels of the picture as displayed.
+type MarginsConfig struct {
+	Top    int `toml:"top"`
+	Right  int `toml:"right"`
+	Bottom int `toml:"bottom"`
+	Left   int `toml:"left"`
+}
+
+// Smallest usable opening; mirrored in web/src/routes/kiosk/stage.ts.
+const minOpeningPx = 100
+
+// Aspect is the width/height of the opening the margins leave on a width x height
+// screen, or the whole screen's when they leave too little to use.
+func (m MarginsConfig) Aspect(width, height int) float64 {
+	// Floats: int is 32-bit on the Pi, so large margins could wrap around.
+	fullW, fullH := float64(width), float64(height)
+	w := fullW - float64(m.Left) - float64(m.Right)
+	h := fullH - float64(m.Top) - float64(m.Bottom)
+	if w < minOpeningPx || h < minOpeningPx {
+		return fullW / fullH
+	}
+	return w / h
 }
 
 // Location is the configured timezone, else the system's.
@@ -284,7 +310,7 @@ func Load(userPath, overridesPath string) (*Config, error) {
 	return &cfg, nil
 }
 
-// Normalize trims pasted whitespace (secrets excepted) and resets unusable intervals.
+// Normalize trims pasted whitespace (secrets excepted) and resets unusable intervals and margins.
 func (c *Config) Normalize() {
 	def := defaults()
 	for _, d := range []struct{ dst, def *Duration }{
@@ -295,6 +321,10 @@ func (c *Config) Normalize() {
 		if d.dst.Duration <= 0 {
 			*d.dst = *d.def
 		}
+	}
+	m := &c.Display.Margins
+	for _, px := range []*int{&m.Top, &m.Right, &m.Bottom, &m.Left} {
+		*px = max(*px, 0)
 	}
 	for _, s := range []*string{
 		&c.Library.Immich.ShareURL,

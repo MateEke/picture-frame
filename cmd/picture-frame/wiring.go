@@ -226,9 +226,12 @@ type liveConfigImpl struct {
 }
 
 func (l *liveConfigImpl) ApplyLive(cfg config.Config) {
-	l.slideshow.SetInterval(cfg.Slideshow.Interval.Duration)
-	l.slideshow.SetRandomize(cfg.Slideshow.Randomize)
-	l.slideshow.SetSplitConfig(cfg.Slideshow.SplitScreen, slideplan.Threshold{Factor: cfg.Slideshow.PairThreshold})
+	l.slideshow.Apply(slideshow.Settings{
+		Interval:    cfg.Slideshow.Interval.Duration,
+		Randomize:   cfg.Slideshow.Randomize,
+		SplitScreen: cfg.Slideshow.SplitScreen,
+		Threshold:   slideplan.Threshold{Factor: cfg.Slideshow.PairThreshold},
+	})
 	l.policy.SetBlankAfter(cfg.Display.BlankAfter.Duration)
 	if l.scheduler.Set(cfg.Display.Schedule, cfg.Display.Location()) {
 		l.policy.Announce()

@@ -138,6 +138,7 @@ export type DisplayDto = {
      * BCP-47 date/time locale for the kiosk clock, e.g. en-US
      */
     locale: string;
+    margins: MarginsDto;
     /**
      * Connector to drive, e.g. "HDMI-A-1" or "DSI-1". Empty auto-detects (wlopm only)
      */
@@ -248,10 +249,18 @@ export type KioskLabelsDto = {
     outside: string;
 };
 
+export type KioskMargins = {
+    bottom: number;
+    left: number;
+    right: number;
+    top: number;
+};
+
 export type KioskPayload = {
     hide_clock_date: boolean;
     labels: KioskLabels;
     locale: string;
+    margins: KioskMargins;
     sensors: Array<string> | null;
     timezone: string;
     version: string;
@@ -299,6 +308,25 @@ export type LoginRequest = {
      */
     readonly $schema?: string;
     password: string;
+};
+
+export type MarginsDto = {
+    /**
+     * Empty space at the bottom edge, in pixels
+     */
+    bottom: number;
+    /**
+     * Empty space at the left edge, in pixels
+     */
+    left: number;
+    /**
+     * Empty space at the right edge, in pixels
+     */
+    right: number;
+    /**
+     * Empty space at the top edge, in pixels
+     */
+    top: number;
 };
 
 export type MockReadingDto = {
@@ -1179,7 +1207,8 @@ export type HeartbeatData = {
     path?: never;
     query?: {
         version?: string;
-        aspect?: number;
+        width?: number;
+        height?: number;
     };
     url: '/api/heartbeat';
 };

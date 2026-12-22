@@ -39,23 +39,25 @@ func New(log *slog.Logger, lib *library.Library, planner *slideplan.Planner, bus
 	}
 }
 
-// SetInterval updates the advance interval and triggers an immediate advance so the
-// new duration takes effect right away rather than waiting out the remaining tick.
-func (s *Slideshow) SetInterval(d time.Duration) {
-	s.mu.Lock()
-	s.interval = d
-	s.mu.Unlock()
-	select {
-	case s.advance <- struct{}{}:
-	default:
-	}
+// Settings are the options that can change while the slideshow runs.
+type Settings struct {
+	Interval    time.Duration
+	Randomize   bool
+	SplitScreen bool
+	Threshold   slideplan.Threshold
 }
 
-// SetRandomize toggles random ordering; an actual change restarts the cycle.
-func (s *Slideshow) SetRandomize(enabled bool) {
-	if s.lib.SetRandomize(enabled) {
+// Apply takes over new settings and changes the slide exactly once.
+func (s *Slideshow) Apply(set Settings) {
+	s.mu.Lock()
+	s.interval = set.Interval
+	s.mu.Unlock()
+	s.planner.SetConfig(set.SplitScreen, set.Threshold)
+	if s.lib.SetRandomize(set.Randomize) {
 		s.RestartCycle()
+		return
 	}
+	s.Next()
 }
 
 // RestartCycle starts a fresh cycle now (reshuffled when randomized, sequential
@@ -63,16 +65,6 @@ func (s *Slideshow) SetRandomize(enabled bool) {
 func (s *Slideshow) RestartCycle() {
 	select {
 	case s.restart <- struct{}{}:
-	default:
-	}
-}
-
-// SetSplitConfig updates split-screen pairing (enable + threshold) and rebuilds
-// the slide plan. Used for live config reload.
-func (s *Slideshow) SetSplitConfig(enabled bool, thr slideplan.Threshold) {
-	s.planner.SetConfig(enabled, thr)
-	select {
-	case s.advance <- struct{}{}:
 	default:
 	}
 }

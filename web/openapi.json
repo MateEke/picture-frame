@@ -403,6 +403,9 @@
             "description": "BCP-47 date/time locale for the kiosk clock, e.g. en-US",
             "type": "string"
           },
+          "margins": {
+            "$ref": "#/components/schemas/MarginsDTO"
+          },
           "output": {
             "description": "Connector to drive, e.g. \"HDMI-A-1\" or \"DSI-1\". Empty auto-detects (wlopm only)",
             "type": "string"
@@ -431,6 +434,7 @@
           "backend",
           "output",
           "rotation",
+          "margins",
           "locale",
           "hide_clock_date",
           "timezone",
@@ -628,6 +632,34 @@
         ],
         "type": "object"
       },
+      "KioskMargins": {
+        "additionalProperties": false,
+        "properties": {
+          "bottom": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "left": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "right": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "top": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "top",
+          "right",
+          "bottom",
+          "left"
+        ],
+        "type": "object"
+      },
       "KioskPayload": {
         "additionalProperties": false,
         "properties": {
@@ -639,6 +671,9 @@
           },
           "locale": {
             "type": "string"
+          },
+          "margins": {
+            "$ref": "#/components/schemas/KioskMargins"
           },
           "sensors": {
             "items": {
@@ -666,7 +701,8 @@
           "timezone",
           "sensors",
           "weather",
-          "labels"
+          "labels",
+          "margins"
         ],
         "type": "object"
       },
@@ -756,6 +792,42 @@
         },
         "required": [
           "password"
+        ],
+        "type": "object"
+      },
+      "MarginsDTO": {
+        "additionalProperties": false,
+        "properties": {
+          "bottom": {
+            "description": "Empty space at the bottom edge, in pixels",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "left": {
+            "description": "Empty space at the left edge, in pixels",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "right": {
+            "description": "Empty space at the right edge, in pixels",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "top": {
+            "description": "Empty space at the top edge, in pixels",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "top",
+          "right",
+          "bottom",
+          "left"
         ],
         "type": "object"
       },
@@ -1871,10 +1943,19 @@
           {
             "explode": false,
             "in": "query",
-            "name": "aspect",
+            "name": "width",
             "schema": {
-              "format": "double",
-              "type": "number"
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "explode": false,
+            "in": "query",
+            "name": "height",
+            "schema": {
+              "format": "int64",
+              "type": "integer"
             }
           }
         ],

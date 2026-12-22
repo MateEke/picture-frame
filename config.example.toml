@@ -28,6 +28,14 @@ blank_after = "20m"
 # "en-GB", "hu-HU"). Drives both the date wording and 12h/24h time. Default "en-US".
 # locale = "en-US"
 #
+# Space to leave empty at each side of the screen, in whole pixels, for example
+# where a picture-frame mat covers it.
+# [display.margins]
+# top = 0
+# right = 0
+# bottom = 0
+# left = 0
+#
 # Captions shown under the readings on the frame, in your own words (e.g.
 # "Outside" / "Kint" / "Garden"). Empty or omitted hides that caption.
 # [display.labels]

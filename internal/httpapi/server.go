@@ -165,11 +165,12 @@ type server struct {
 	kioskPaths    map[string]bool
 	kioskPrefixes []string
 
-	store      *config.Store
-	mu         sync.RWMutex // guards running only
-	running    config.Config
-	liveConfig LiveConfig
-	restart    func() error
+	store            *config.Store
+	mu               sync.RWMutex // guards running and the screen size
+	running          config.Config
+	screenW, screenH int // last on-device kiosk window; 0 until its first beat
+	liveConfig       LiveConfig
+	restart          func() error
 }
 
 // NewServer constructs the root HTTP handler. With Production set it serves the

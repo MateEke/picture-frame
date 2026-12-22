@@ -21,7 +21,7 @@
 <div
 	data-testid="kiosk-touch-nav"
 	data-screen-off={screenOff ? 'true' : 'false'}
-	class="fixed inset-0 flex touch-manipulation select-none [-webkit-tap-highlight-color:transparent]"
+	class="absolute inset-0 flex touch-manipulation select-none [-webkit-tap-highlight-color:transparent]"
 >
 	<button
 		type="button"

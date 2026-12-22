@@ -63,3 +63,21 @@ export function freePort(): Promise<number> {
 		});
 	});
 }
+
+/** The photo names of the server's current slide, from the event stream's opening snapshot. */
+export async function currentSlide(baseURL: string): Promise<string[]> {
+	const ctl = new AbortController();
+	try {
+		const res = await fetch(`${baseURL}/events`, { signal: ctl.signal });
+		if (!res.body) throw new Error('no event stream');
+		let text = '';
+		for await (const chunk of res.body.pipeThrough(new TextDecoderStream())) {
+			text += chunk;
+			const data = /^event: ?image\ndata: ?(.*)\n/m.exec(text)?.[1];
+			if (data) return JSON.parse(data).names;
+		}
+		throw new Error('stream ended without an image');
+	} finally {
+		ctl.abort();
+	}
+}

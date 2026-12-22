@@ -109,7 +109,8 @@
 	const displayDirty = $derived(
 		draft.display.backend !== savedConfig.display.backend ||
 			draft.display.output !== savedConfig.display.output ||
-			draft.display.rotation !== savedConfig.display.rotation
+			draft.display.rotation !== savedConfig.display.rotation ||
+			!eq(draft.display.margins, savedConfig.display.margins)
 	);
 	const libraryDirty = $derived(
 		!eq(draft.library, savedConfig.library) ||
@@ -136,6 +137,7 @@
 		draft.display.backend = savedConfig.display.backend;
 		draft.display.output = savedConfig.display.output;
 		draft.display.rotation = savedConfig.display.rotation;
+		draft.display.margins = $state.snapshot(savedConfig.display.margins);
 	}
 	function revertLibrary() {
 		draft.library = $state.snapshot(savedConfig.library);
@@ -164,6 +166,14 @@
 	async function handleSave() {
 		saving = true;
 		saveError = null;
+		// Saving can come without the blur that turns a cleared margin into 0.
+		const { top, right, bottom, left } = draft.display.margins;
+		draft.display.margins = {
+			top: top ?? 0,
+			right: right ?? 0,
+			bottom: bottom ?? 0,
+			left: left ?? 0
+		};
 		const result = await saveConfig(draft);
 		saving = false;
 		if (result.ok) {
@@ -312,6 +322,7 @@
 								{outputs}
 								{activeOutput}
 								rotationSupported={data.devices?.rotation_supported ?? true}
+								errors={validation.display}
 							/>
 						</div>
 					</Accordion.ItemContent>

@@ -1,20 +1,24 @@
 <script lang="ts">
-	import type { DisplayDto } from '#lib/api/types.gen.js';
+	import type { DisplayDto, MarginsDto } from '#lib/api/types.gen.js';
 	import Field from './Field.svelte';
 	import DeviceCombobox from './DeviceCombobox.svelte';
+	import type { ValidationResult } from '../validate';
+	import { eq } from '../utils';
 
 	let {
 		display = $bindable(),
 		savedDisplay,
 		outputs,
 		activeOutput,
-		rotationSupported
+		rotationSupported,
+		errors
 	}: {
 		display: DisplayDto;
 		savedDisplay: DisplayDto;
 		outputs: string[];
 		activeOutput: string;
 		rotationSupported: boolean;
+		errors?: ValidationResult['display'];
 	} = $props();
 
 	const autoLabel = $derived(
@@ -32,6 +36,13 @@
 		{ value: 180, label: 'Upside down (180°)' },
 		{ value: 270, label: 'Portrait, rotated right (270°)' }
 	];
+
+	const EDGES: { key: keyof MarginsDto; label: string }[] = [
+		{ key: 'top', label: 'Top' },
+		{ key: 'right', label: 'Right' },
+		{ key: 'bottom', label: 'Bottom' },
+		{ key: 'left', label: 'Left' }
+	];
 </script>
 
 <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
@@ -41,7 +52,7 @@
 		changed={display.backend !== savedDisplay.backend}
 		onrevert={() => (display.backend = savedDisplay.backend)}
 	>
-		<select class="select" bind:value={display.backend}>
+		<select class="select" bind:value={display.backend} data-testid="setting-backend">
 			{#each ['wlopm', 'vcgencmd'] as b (b)}
 				<option value={b}>{b}</option>
 			{/each}
@@ -88,4 +99,30 @@
 			{/if}
 		</Field>
 	{/if}
+	<Field
+		label="Screen margins"
+		help="Space to leave empty on each side, in pixels, for example where a mat covers the screen."
+		class="md:col-span-2"
+		error={errors?.margins}
+		changed={!eq(display.margins, savedDisplay.margins)}
+		onrevert={() => (display.margins = $state.snapshot(savedDisplay.margins))}
+	>
+		<div class="grid grid-cols-2 gap-2 sm:grid-cols-4">
+			{#each EDGES as { key, label } (key)}
+				<label class="label">
+					<span class="label-text text-xs">{label}</span>
+					<input
+						class="input"
+						type="number"
+						min="0"
+						step="1"
+						inputmode="numeric"
+						bind:value={display.margins[key]}
+						onblur={() => (display.margins[key] ??= 0)}
+						data-testid="setting-margin-{key}"
+					/>
+				</label>
+			{/each}
+		</div>
+	</Field>
 </div>

@@ -136,8 +136,9 @@ func (s *server) recordTouch(ctx context.Context) {
 type heartbeatInput struct {
 	// Reporting frontend's build; the update commit gate fires only when the new build beats.
 	Version string `query:"version"`
-	// Screen aspect (width/height) for split-screen pairing; see markKioskOrigin.
-	Aspect float64 `query:"aspect"`
+	// Kiosk window size, for split-screen pairing; see markKioskOrigin.
+	Width  int `query:"width"`
+	Height int `query:"height"`
 }
 
 func (s *server) registerHeartbeatRoutes(api huma.API) {
@@ -150,21 +151,34 @@ func (s *server) registerHeartbeatRoutes(api huma.API) {
 		DefaultStatus: http.StatusNoContent,
 		Middlewares:   huma.Middlewares{markKioskOrigin},
 	}, func(ctx context.Context, input *heartbeatInput) (*struct{}, error) {
-		if s.planner != nil && input.Aspect > 0 && input.Aspect < 100 && onDeviceKiosk(ctx) {
-			if s.planner.SetScreenAspect(input.Aspect) {
-				s.bus.Publish(state.Event{
-					Kind:    state.KindScreenAspect,
-					Payload: state.ScreenAspectPayload{Aspect: input.Aspect},
-				})
-				// Re-plan now (e.g. on rotation) instead of waiting out the dwell.
-				if s.slideshow != nil {
-					s.slideshow.Next()
-				}
+		// First: a settings save can hold the lock below for seconds.
+		s.kioskBeater.Beat(input.Version)
+		if input.Width > 0 && input.Height > 0 && onDeviceKiosk(ctx) {
+			s.mu.Lock()
+			s.screenW, s.screenH = input.Width, input.Height
+			changed := s.updateAspect()
+			s.mu.Unlock()
+			// Re-plan now (e.g. on rotation) instead of waiting out the dwell.
+			if changed && s.slideshow != nil {
+				s.slideshow.Next()
 			}
 		}
-		s.kioskBeater.Beat(input.Version)
 		return nil, nil
 	})
+}
+
+// updateAspect plans slides for the area inside the margins and reports whether
+// its aspect changed. Callers hold s.mu.
+func (s *server) updateAspect() bool {
+	if s.planner == nil || s.screenW == 0 {
+		return false
+	}
+	aspect := s.running.Display.Margins.Aspect(s.screenW, s.screenH)
+	if !s.planner.SetScreenAspect(aspect) {
+		return false
+	}
+	s.bus.Publish(state.Event{Kind: state.KindScreenAspect, Payload: state.ScreenAspectPayload{Aspect: aspect}})
+	return true
 }
 
 // --- Library ---

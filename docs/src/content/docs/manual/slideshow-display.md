@@ -153,4 +153,20 @@ updates alone do not deliver. If the Rotation dropdown is greyed out, rerun the 
 script from [Install](/getting-started/install/); it keeps your settings and photos.
 :::
 
+## Screen margins
+
+If a picture-frame mat or a bezel covers part of the screen, **Screen margins** moves everything the
+frame shows into the part you can see. Enter how many pixels to leave empty on each side
+(`[display.margins]`, whole numbers, default `0`). It applies the moment you save. The space outside
+stays black, and [split-screen pairing](#split-screen-pairing) follows the shape of the opening.
+
+To turn a measurement into pixels, multiply it by the screen's horizontal resolution and divide by the
+screen's width. On a 1920x1080 screen that is 29.4 cm wide, a mat covering 4.7 cm needs
+`4.7 x 1920 / 29.4`, about 307 pixels.
+
+- The sides are those of the picture as you look at it. If you change the rotation, enter uneven margins
+  again.
+- Margins that would leave less than 100 pixels of width or height are ignored.
+- Only the frame itself uses the margins. The slideshow opened from another device fills its window.
+
 Every setting on this page maps to a key in the [configuration reference](/reference/configuration/).

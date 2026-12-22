@@ -318,15 +318,17 @@ func (f *fakeAspectPlanner) SetScreenAspect(a float64) bool {
 
 func TestHeartbeatAspectAuthoritative(t *testing.T) {
 	cases := []struct {
-		name, remoteAddr, xff, xrip, aspect string
-		wantSet                             bool
-		wantVal                             float64
+		name, remoteAddr, xff, xrip, size string
+		wantSet                           bool
+		wantVal                           float64
 	}{
-		{"loopback no proxy sets aspect", "127.0.0.1:5000", "", "", "1.7778", true, 1.7778},
-		{"non-loopback ignored", "10.0.0.5:5000", "", "", "1.7778", false, 0},
-		{"loopback with X-Forwarded-For ignored", "127.0.0.1:5000", "9.9.9.9", "", "1.7778", false, 0},
-		{"loopback with X-Real-IP ignored", "127.0.0.1:5000", "", "9.9.9.9", "1.7778", false, 0},
-		{"invalid aspect ignored", "127.0.0.1:5000", "", "", "0", false, 0},
+		{"loopback no proxy sets aspect", "127.0.0.1:5000", "", "", "&width=1920&height=1200", true, 1.6},
+		{"non-loopback ignored", "10.0.0.5:5000", "", "", "&width=1920&height=1200", false, 0},
+		{"loopback with X-Forwarded-For ignored", "127.0.0.1:5000", "9.9.9.9", "", "&width=1920&height=1200", false, 0},
+		{"loopback with X-Real-IP ignored", "127.0.0.1:5000", "", "9.9.9.9", "&width=1920&height=1200", false, 0},
+		{"zero width ignored", "127.0.0.1:5000", "", "", "&width=0&height=1200", false, 0},
+		{"zero height ignored", "127.0.0.1:5000", "", "", "&width=1920&height=0", false, 0},
+		{"no size still beats", "127.0.0.1:5000", "", "", "", false, 0},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -340,7 +342,7 @@ func TestHeartbeatAspectAuthoritative(t *testing.T) {
 			ch, unsub := bus.Subscribe()
 			defer unsub()
 
-			req := httptest.NewRequest(http.MethodPost, "/api/heartbeat?version=v1&aspect="+tc.aspect, nil)
+			req := httptest.NewRequest(http.MethodPost, "/api/heartbeat?version=v1"+tc.size, nil)
 			req.RemoteAddr = tc.remoteAddr
 			if tc.xff != "" {
 				req.Header.Set("X-Forwarded-For", tc.xff)

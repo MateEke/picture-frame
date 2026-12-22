@@ -3,9 +3,9 @@ import { apiHeartbeat } from '#lib/api/sdk.gen.js';
 
 const HEARTBEAT_INTERVAL_MS = 20_000;
 
-function screenAspect(): number | undefined {
-	if (typeof window === 'undefined' || window.innerHeight <= 0) return undefined;
-	return window.innerWidth / window.innerHeight;
+function windowSize(): { width?: number; height?: number } {
+	if (typeof window === 'undefined') return {};
+	return { width: window.innerWidth, height: window.innerHeight };
 }
 
 export class Heartbeat {
@@ -19,13 +19,13 @@ export class Heartbeat {
 
 	private async sendBeat(): Promise<void> {
 		try {
-			await apiHeartbeat({ query: { version, aspect: screenAspect() } });
+			await apiHeartbeat({ query: { version, ...windowSize() } });
 		} catch {
 			// best-effort
 		}
 	}
 
-	// Report a new aspect promptly on rotation/resize instead of waiting a full interval.
+	// Report a new size promptly on rotation/resize instead of waiting a full interval.
 	private readonly onResize = (): void => {
 		if (this.resizeTimer !== null) clearTimeout(this.resizeTimer);
 		this.resizeTimer = setTimeout(() => this.sendBeat(), 500);

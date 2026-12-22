@@ -1,8 +1,8 @@
-import type { ConfigResponseBody, SensorDto } from '#lib/api/types.gen.js';
+import type { ConfigResponseBody, MarginsDto, SensorDto } from '#lib/api/types.gen.js';
 import { scheduleError } from '#lib/schedule.js';
 
 // The page section (sec-<value>) an issue jumps to; all but essentials are accordion items.
-export type IssueSection = 'essentials' | 'library' | 'weather' | 'mqtt' | 'sensors';
+export type IssueSection = 'essentials' | 'display' | 'library' | 'weather' | 'mqtt' | 'sensors';
 
 export type Issue = { section: IssueSection; message: string };
 
@@ -10,6 +10,7 @@ export type Issue = { section: IssueSection; message: string };
 export type ValidationResult = {
 	issues: Issue[];
 	essentials: { schedule?: string };
+	display: { margins?: string };
 	library: { share_url?: string };
 	weather: { lat?: string; lon?: string };
 	mqtt: { broker?: string; node_id?: string; base_topic?: string; discovery_prefix?: string };
@@ -106,6 +107,7 @@ export function validate(cfg: ConfigResponseBody): ValidationResult {
 	const result: ValidationResult = {
 		issues: [],
 		essentials: {},
+		display: {},
 		library: {},
 		weather: {},
 		mqtt: {},
@@ -116,6 +118,14 @@ export function validate(cfg: ConfigResponseBody): ValidationResult {
 	if (schedErr) {
 		result.essentials.schedule = schedErr;
 		result.issues.push({ section: 'essentials', message: `Screen schedule: ${schedErr}` });
+	}
+
+	if (!marginsValid(cfg.display.margins)) {
+		result.display.margins = 'Use whole pixels, 0 or more.';
+		result.issues.push({
+			section: 'display',
+			message: 'Screen margins: use whole pixels, 0 or more.'
+		});
 	}
 
 	if (cfg.library.backend === 'immich' && !(cfg.library.immich.share_url ?? '').trim()) {
@@ -141,6 +151,11 @@ export function validate(cfg: ConfigResponseBody): ValidationResult {
 	result.issues.push(...sensors.issues);
 
 	return result;
+}
+
+// A cleared field counts as 0.
+function marginsValid({ top, right, bottom, left }: MarginsDto): boolean {
+	return [top, right, bottom, left].every((px) => Number.isInteger(px ?? 0) && (px ?? 0) >= 0);
 }
 
 function validateMqtt(cfg: ConfigResponseBody, result: ValidationResult) {
@@ -191,7 +206,7 @@ function brokerSchemeValid(broker: string): boolean {
 }
 
 // Maps a backend 422 detail ("<section>: <msg>") to the section to open.
-export function sectionFromDetail(detail: string): IssueSection | 'display' | null {
+export function sectionFromDetail(detail: string): IssueSection | null {
 	const prefix = detail.split(':', 1)[0].trim().toLowerCase();
 	if (prefix.startsWith('library')) return 'library';
 	if (prefix.startsWith('weather')) return 'weather';

@@ -2,7 +2,7 @@ import { spawn, type ChildProcess } from 'node:child_process';
 import { cp, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
-import { renderConfig } from './config-template';
+import { renderConfig, type Margins } from './config-template';
 import { binaryPath, freePort, seedImagesDir } from './helpers';
 
 export type ServerOptions = {
@@ -28,6 +28,8 @@ export type ServerOptions = {
 	timezone?: string;
 	scheduleOff?: string;
 	scheduleOn?: string;
+	/** Kiosk margins in px: top, right, bottom, left. */
+	margins?: Margins;
 	/** Drop sensors and the [weather] block so the overlay can go fully empty. */
 	minimalOverlay?: boolean;
 	/** ROTATION_MOCK=unsupported → rotation select disabled with the install hint. */
@@ -76,6 +78,7 @@ async function spawnOnce(opts: ServerOptions): Promise<PfServer> {
 			timezone: opts.timezone,
 			scheduleOff: opts.scheduleOff,
 			scheduleOn: opts.scheduleOn,
+			margins: opts.margins,
 			minimalOverlay: opts.minimalOverlay,
 			slideshowInterval: opts.slideshowInterval
 		})
