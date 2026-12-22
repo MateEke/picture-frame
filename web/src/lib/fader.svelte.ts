@@ -8,11 +8,14 @@ export class Fader {
 	transitioning = $state(false);
 
 	private loading = false;
+	// Latest slide requested during a fade; shown when it ends.
+	private pending = '';
 	private switchDelayMs: number;
 	private stallMs: number;
+	private fadeInTimer: ReturnType<typeof setTimeout> | undefined;
 	private stallTimer: ReturnType<typeof setTimeout> | null = null;
 
-	/** True while a crossfade is in flight. */
+	/** True while a crossfade is in flight, including its load. */
 	get busy(): boolean {
 		return this.loading;
 	}
@@ -23,7 +26,10 @@ export class Fader {
 	}
 
 	show(url: string): void {
-		if (this.loading) return;
+		if (this.loading) {
+			this.pending = url === this.topSrc ? '' : url;
+			return;
+		}
 		if (url === this.bottomSrc || url === this.topSrc) return;
 
 		this.loading = true;
@@ -35,7 +41,6 @@ export class Fader {
 			return;
 		}
 
-		this.transitioning = true;
 		this.topSrc = url;
 		// A failed load or lost transitionend would otherwise hold `loading` forever.
 		this.armStallTimer();
@@ -44,10 +49,11 @@ export class Fader {
 	onTopLoad(): void {
 		if (!this.loading || this.bottomSrc === this.topSrc) return;
 
-		// Top decoded; give the Pi a beat to settle before fading it in. The
-		// guard keeps a stale fade-in off an abandoned transition.
-		setTimeout(() => {
-			if (this.loading) this.topOp = 1;
+		// Top decoded; give the Pi a beat to settle before fading it in.
+		this.fadeInTimer = setTimeout(() => {
+			// Not in show(): a waiting slide would animate the snap-back and flash.
+			this.transitioning = true;
+			this.topOp = 1;
 		}, this.switchDelayMs);
 	}
 
@@ -62,8 +68,8 @@ export class Fader {
 		if (this.loading && this.bottomSrc === this.topSrc) {
 			this.transitioning = false;
 			this.topOp = 0.001;
-			this.loading = false;
 			this.clearStallTimer();
+			this.finish();
 		}
 	}
 
@@ -82,11 +88,12 @@ export class Fader {
 			return;
 		}
 		this.bottomSrc = '';
-		this.loading = false;
 	}
 
 	stop(): void {
 		this.loading = false;
+		this.pending = '';
+		clearTimeout(this.fadeInTimer);
 		this.clearStallTimer();
 	}
 
@@ -97,7 +104,15 @@ export class Fader {
 		this.transitioning = false;
 		this.topOp = 0.001;
 		this.topSrc = this.bottomSrc;
+		this.finish();
+	}
+
+	private finish(): void {
+		clearTimeout(this.fadeInTimer);
 		this.loading = false;
+		const next = this.pending;
+		this.pending = '';
+		if (next) this.show(next);
 	}
 
 	private armStallTimer(): void {
