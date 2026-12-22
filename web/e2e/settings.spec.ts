@@ -381,7 +381,7 @@ test.describe('settings', () => {
 		await expect(settings.saveBar).toBeVisible();
 
 		await settings.revertSection('weather');
-		await expect(settings.weatherLat).toHaveValue('47.3567');
+		await expect(settings.weatherLat).toHaveValue('51.5074');
 		await expect(settings.saveBar).toBeHidden();
 	});
 

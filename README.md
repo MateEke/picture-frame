@@ -48,7 +48,7 @@ W driving an HD screen, and written in Go and Svelte.
 
 ## See it in action
 
-https://github.com/user-attachments/assets/cee342a3-6438-43ce-9a11-cfcd60533817
+https://github.com/user-attachments/assets/8906eb06-685b-4dd0-b000-cc577fe0a348
 
 ## Documentation
 
