@@ -106,8 +106,8 @@ delta = 0.0
 
 [weather]
 api_key        = ""
-lat            = 47.3567
-lon            = 19.4485
+lat            = 51.5074
+lon            = -0.1278
 poll_interval  = "10m"
 retry_interval = "30s"
 units          = "metric"
