@@ -77,11 +77,15 @@ func TestFetchNon200(t *testing.T) {
 }
 
 func TestFetchRequestError(t *testing.T) {
-	o := NewOWM("k", 0, 0, "metric")
+	o := NewOWM("s3cret", 0, 0, "metric")
 	o.baseURL = "http://127.0.0.1:0" // nothing listening
 
-	if _, err := o.Fetch(context.Background()); err == nil {
+	_, err := o.Fetch(context.Background())
+	if err == nil {
 		t.Fatal("expected error for unreachable host")
+	}
+	if strings.Contains(err.Error(), "s3cret") {
+		t.Errorf("API key leaked: %v", err)
 	}
 }
 

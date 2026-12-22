@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/MateEke/picture-frame/internal/redact"
 	"github.com/MateEke/picture-frame/internal/state"
 )
 
@@ -72,7 +73,7 @@ func (o *OWM) Fetch(ctx context.Context) (state.WeatherPayload, error) {
 
 	resp, err := o.client.Do(req)
 	if err != nil {
-		return state.WeatherPayload{}, fmt.Errorf("owm: request: %w", err)
+		return state.WeatherPayload{}, fmt.Errorf("owm: request: %w", redact.URL(err))
 	}
 	defer func() { _ = resp.Body.Close() }()
 
