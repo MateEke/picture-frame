@@ -44,7 +44,7 @@ type ImagePayload struct {
 
 func (ImagePayload) busPayload() {}
 
-// ScreenAspectPayload carries the kiosk's reported aspect (width/height) so the
+// ScreenAspectPayload carries the kiosk's visible aspect (width/height) so the
 // admin dashboard can size its preview to match the frame.
 type ScreenAspectPayload struct {
 	Aspect float64 `json:"aspect"`
@@ -61,13 +61,14 @@ func (TouchPayload) busPayload() {}
 
 // KioskPayload carries the kiosk overlay's render inputs.
 type KioskPayload struct {
-	Version       string      `json:"version"` // running build; the kiosk reloads when it changes (post-update)
-	Locale        string      `json:"locale"`
-	HideClockDate bool        `json:"hide_clock_date"`
-	Timezone      string      `json:"timezone"`
-	Sensors       []string    `json:"sensors"`
-	Weather       bool        `json:"weather"`
-	Labels        KioskLabels `json:"labels"`
+	Version       string       `json:"version"` // running build; the kiosk reloads when it changes (post-update)
+	Locale        string       `json:"locale"`
+	HideClockDate bool         `json:"hide_clock_date"`
+	Timezone      string       `json:"timezone"`
+	Sensors       []string     `json:"sensors"`
+	Weather       bool         `json:"weather"`
+	Labels        KioskLabels  `json:"labels"`
+	Margins       KioskMargins `json:"margins"`
 }
 
 // KioskLabels mirrors config.KioskLabelsConfig; empty strings hide the caption.
@@ -75,6 +76,14 @@ type KioskLabels struct {
 	Outside  string `json:"outside"`
 	Inside   string `json:"inside"`
 	Humidity string `json:"humidity"`
+}
+
+// KioskMargins mirrors config.MarginsConfig.
+type KioskMargins struct {
+	Top    int `json:"top"`
+	Right  int `json:"right"`
+	Bottom int `json:"bottom"`
+	Left   int `json:"left"`
 }
 
 func (KioskPayload) busPayload() {}

@@ -4,10 +4,12 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -156,7 +158,7 @@ func TestPutConfigSplitScreenIsLive(t *testing.T) {
 	saved := defaultSaved()
 	srv, lc, restartCalls := makeConfigServer(t, saved)
 
-	// Toggling split-screen re-plans live (ApplyLive → SetSplitConfig); never a restart.
+	// Toggling split-screen re-plans live (ApplyLive → Slideshow.Apply); never a restart.
 	body := putBody(t, saved, func(dto *map[string]any) {
 		(*dto)["slideshow"].(map[string]any)["split_screen"] = true
 	})
@@ -542,5 +544,155 @@ func TestPutConfigBodyLimitRejectsOversized(t *testing.T) {
 	srv.ServeHTTP(rec, req)
 	if rec.Code != http.StatusRequestEntityTooLarge {
 		t.Fatalf("got %d, want 413", rec.Code)
+	}
+}
+
+// aspectAtApply records the planner's aspect at the moment ApplyLive runs.
+type aspectAtApply struct {
+	planner *fakeAspectPlanner
+	got     float64
+}
+
+func (a *aspectAtApply) ApplyLive(config.Config) { a.got = a.planner.lastAspect }
+
+type marginsHarness struct {
+	srv       http.Handler
+	planner   *fakeAspectPlanner
+	slideshow *fakeSlideshow
+	live      *aspectAtApply
+}
+
+func newMarginsHarness(t *testing.T, saved config.Config) marginsHarness {
+	t.Helper()
+	planner := &fakeAspectPlanner{}
+	h := marginsHarness{planner: planner, slideshow: &fakeSlideshow{}, live: &aspectAtApply{planner: planner}}
+	h.srv = httpapi.NewServer(httpapi.Config{
+		Log: testutil.NopLogger(), Screen: &mockScreen{}, Bus: state.NewBus(), KioskBeater: &fakeBeater{},
+		Store:         config.NewStore(saved, filepath.Join(t.TempDir(), "overrides.toml")),
+		RunningConfig: saved, LiveConfig: h.live, Planner: planner, Slideshow: h.slideshow,
+	})
+	return h
+}
+
+func (h marginsHarness) beat(t *testing.T, width, height int) {
+	t.Helper()
+	req := httptest.NewRequest(http.MethodPost, fmt.Sprintf("/api/heartbeat?width=%d&height=%d", width, height), nil)
+	req.RemoteAddr = "127.0.0.1:5000"
+	rec := httptest.NewRecorder()
+	h.srv.ServeHTTP(rec, req)
+	if rec.Code != http.StatusNoContent {
+		t.Fatalf("heartbeat status %d, body %s", rec.Code, rec.Body)
+	}
+}
+
+func (h marginsHarness) putMargins(t *testing.T, saved config.Config, top, right, bottom, left int) *httptest.ResponseRecorder {
+	t.Helper()
+	return doJSONPut(h.srv, "/api/config", putBody(t, saved, func(dto *map[string]any) {
+		(*dto)["display"].(map[string]any)["margins"] = map[string]any{
+			"top": top, "right": right, "bottom": bottom, "left": left,
+		}
+	}))
+}
+
+func TestHeartbeatSubtractsMargins(t *testing.T) {
+	saved := defaultSaved()
+	saved.Display.Margins = config.MarginsConfig{Top: 40, Right: 560, Bottom: 40, Left: 560}
+	h := newMarginsHarness(t, saved)
+
+	h.beat(t, 1920, 1080)
+	if h.planner.lastAspect != 0.8 {
+		t.Errorf("aspect = %v, want 0.8", h.planner.lastAspect)
+	}
+	h.beat(t, 1920, 1080)
+	if got := h.slideshow.calls.Load(); got != 1 {
+		t.Errorf("Next called %d times, want 1: a repeated size must not advance", got)
+	}
+}
+
+func TestPutConfigReplansForMarginsBeforeLiveApply(t *testing.T) {
+	saved := defaultSaved()
+	h := newMarginsHarness(t, saved)
+	h.beat(t, 1920, 1080)
+
+	if rec := h.putMargins(t, saved, 40, 560, 40, 560); rec.Code != http.StatusOK {
+		t.Fatalf("status %d, body %s", rec.Code, rec.Body)
+	}
+	if h.live.got != 0.8 {
+		t.Errorf("aspect at ApplyLive = %v, want 0.8", h.live.got)
+	}
+	h.beat(t, 1920, 1080)
+	if got := h.slideshow.calls.Load(); got != 1 {
+		t.Errorf("Next called %d times, want only the first beat's", got)
+	}
+}
+
+type blockingLiveConfig struct{ entered, release chan struct{} }
+
+func (b blockingLiveConfig) ApplyLive(config.Config) {
+	close(b.entered)
+	<-b.release
+}
+
+type beatSignal chan struct{}
+
+func (b beatSignal) Beat(string) { b <- struct{}{} }
+
+func TestHeartbeatCountsDuringSave(t *testing.T) {
+	saved := defaultSaved()
+	live := blockingLiveConfig{entered: make(chan struct{}), release: make(chan struct{})}
+	beats := make(beatSignal, 1)
+	h := marginsHarness{srv: httpapi.NewServer(httpapi.Config{
+		Log: testutil.NopLogger(), Screen: &mockScreen{}, Bus: state.NewBus(), KioskBeater: beats,
+		Store:         config.NewStore(saved, filepath.Join(t.TempDir(), "overrides.toml")),
+		RunningConfig: saved, LiveConfig: live, Planner: &fakeAspectPlanner{},
+	})}
+
+	var wg sync.WaitGroup
+	wg.Go(func() { h.putMargins(t, saved, 0, 0, 0, 0) })
+	<-live.entered
+	wg.Go(func() { h.beat(t, 1920, 1080) })
+	select {
+	case <-beats:
+	case <-time.After(2 * time.Second):
+		t.Error("the beat waited for the save to finish")
+	}
+	close(live.release)
+	wg.Wait()
+}
+
+func TestHeartbeatWithoutUsableSizeKeepsTheLast(t *testing.T) {
+	saved := defaultSaved()
+	h := newMarginsHarness(t, saved)
+	h.beat(t, 1920, 1080)
+	h.beat(t, 0, 1080)
+
+	if rec := h.putMargins(t, saved, 40, 560, 40, 560); rec.Code != http.StatusOK {
+		t.Fatalf("status %d, body %s", rec.Code, rec.Body)
+	}
+	if h.live.got != 0.8 {
+		t.Errorf("aspect at ApplyLive = %v, want 0.8", h.live.got)
+	}
+}
+
+func TestPutConfigMarginsBeforeFirstBeat(t *testing.T) {
+	saved := defaultSaved()
+	h := newMarginsHarness(t, saved)
+	if rec := h.putMargins(t, saved, 40, 560, 40, 560); rec.Code != http.StatusOK {
+		t.Fatalf("status %d, body %s", rec.Code, rec.Body)
+	}
+	if h.planner.setCalls != 0 {
+		t.Errorf("SetScreenAspect called %d times before a size is known", h.planner.setCalls)
+	}
+}
+
+func TestPutConfigRejectsNegativeMargin(t *testing.T) {
+	for i := range 4 {
+		saved := defaultSaved()
+		h := newMarginsHarness(t, saved)
+		m := [4]int{}
+		m[i] = -1
+		if rec := h.putMargins(t, saved, m[0], m[1], m[2], m[3]); rec.Code != http.StatusUnprocessableEntity {
+			t.Errorf("margins %v: status %d, want 422", m, rec.Code)
+		}
 	}
 }

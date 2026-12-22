@@ -121,6 +121,60 @@ test.describe('settings', () => {
 		await expect(settings.rotation).toHaveValue('90');
 	});
 
+	test('sets screen margins live, and a cleared field saves as 0', async ({ page, settings }) => {
+		await settings.openSection('display');
+		await settings.margin('top').fill('51');
+		await settings.margin('right').fill('308');
+		await settings.margin('bottom').fill('52');
+		await settings.margin('left').fill('307');
+		await settings.save.click();
+		await expect(settings.saveBar).toBeHidden();
+		await expect(settings.restartDialog).toBeHidden();
+
+		await page.reload();
+		await settings.openSection('display');
+		await expect(settings.margin('top')).toHaveValue('51');
+		await expect(settings.margin('right')).toHaveValue('308');
+		await expect(settings.margin('bottom')).toHaveValue('52');
+		await expect(settings.margin('left')).toHaveValue('307');
+
+		await settings.margin('left').fill('');
+		await expect(settings.margin('left')).toHaveValue('');
+		await settings.save.click();
+		await expect(settings.saveBar).toBeHidden();
+		await page.reload();
+		await settings.openSection('display');
+		await expect(settings.margin('left')).toHaveValue('0');
+	});
+
+	test('saves a cleared margin as 0 even when the field keeps focus', async ({
+		page,
+		settings
+	}) => {
+		await settings.openSection('display');
+		await settings.margin('top').fill('51');
+		await settings.margin('left').fill('');
+		await settings.save.dispatchEvent('click');
+		await expect(settings.saveBar).toBeHidden();
+		await page.reload();
+		await settings.openSection('display');
+		await expect(settings.margin('top')).toHaveValue('51');
+		await expect(settings.margin('left')).toHaveValue('0');
+	});
+
+	test('rejects a negative margin and reverts it with the section', async ({ settings }) => {
+		await settings.openSection('display');
+		await settings.backend.selectOption('vcgencmd');
+		await settings.margin('left').fill('-1');
+		await expect(settings.marginsError).toBeVisible();
+		await expect(settings.save).toBeDisabled();
+
+		await settings.revertSection('display');
+		await expect(settings.margin('left')).toHaveValue('0');
+		await expect(settings.marginsError).toBeHidden();
+		await expect(settings.saveBar).toBeHidden();
+	});
+
 	test('offers auto-detect and flags an output with no display', async ({ page, settings }) => {
 		await page.route('**/api/system/devices', (route) =>
 			route.fulfill({

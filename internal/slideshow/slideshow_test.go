@@ -133,37 +133,71 @@ func TestNextDoesNotPublishWhenEmpty(t *testing.T) {
 	}
 }
 
-func TestSetIntervalTriggersImmediateAdvance(t *testing.T) {
-	lib := library.New([]library.Image{{Name: "a.jpg"}, {Name: "b.jpg"}, {Name: "c.jpg"}}, false)
-	// Start with a very long interval so no tick fires naturally during the test.
-	bus := state.NewBus()
-	ss := slideshow.New(testutil.NopLogger(), lib, newPlannerFor(lib, unknownRatios), bus, 10*time.Second)
+func TestApplyUsesNewInterval(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		lib := library.New([]library.Image{{Name: "a.jpg"}, {Name: "b.jpg"}, {Name: "c.jpg"}}, false)
+		ss, bus := idleSlideshow(lib)
+		ch, unsub := bus.Subscribe()
+		defer unsub()
+		go ss.Run(t.Context())
+		receiveImage(t, ch, time.Second) // initial a.jpg
 
-	ch, unsub := bus.Subscribe()
-	defer unsub()
-
-	ctx := t.Context()
-	go ss.Run(ctx)
-
-	receiveImage(t, ch, time.Second) // initial "a.jpg"
-
-	// SetInterval sends on the advance channel, causing immediate advance + timer reset.
-	ss.SetInterval(20 * time.Millisecond)
-
-	receiveImage(t, ch, time.Second) // advance fires → "b.jpg"
-	// Ticker is now 20ms; next tick should arrive quickly.
-	receiveImage(t, ch, time.Second) // tick → "c.jpg"
+		ss.Apply(slideshow.Settings{Interval: 2 * time.Second, SplitScreen: true, Threshold: slideplan.Threshold{Factor: 1.5}})
+		if name := receiveImage(t, ch, time.Second); name != "b.jpg" {
+			t.Errorf("Apply should advance at once, got %s", name)
+		}
+		if name := receiveImage(t, ch, 3*time.Second); name != "c.jpg" {
+			t.Errorf("the next slide should follow after the new interval, got %s", name)
+		}
+	})
 }
 
-func TestSetRandomizeDoesNotPanic(_ *testing.T) {
-	lib := library.New([]library.Image{{Name: "a.jpg"}, {Name: "b.jpg"}}, false)
-	ss, _ := newSlideshow(lib)
-	ss.SetRandomize(true)
-	ss.SetRandomize(false)
+func TestApplyChangesSlideOnce(t *testing.T) {
+	unchanged := slideshow.Settings{Interval: 10 * time.Second, SplitScreen: true, Threshold: slideplan.Threshold{Factor: 1.5}}
+	shuffled, solo := unchanged, unchanged
+	shuffled.Randomize = true
+	solo.SplitScreen = false
+
+	cases := []struct {
+		name     string
+		settings slideshow.Settings
+		photos   int
+	}{
+		{"nothing changed", unchanged, 2},
+		{"shuffle turned on", shuffled, 2},
+		{"split screen turned off", solo, 1},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				lib := library.New([]library.Image{{Name: "p1.jpg"}, {Name: "p2.jpg"}, {Name: "p3.jpg"}, {Name: "p4.jpg"}}, false)
+				bus := state.NewBus()
+				portrait := func(string) (float64, bool) { return 0.5, true }
+				planner := newPlannerFor(lib, portrait)
+				planner.SetScreenAspect(16.0 / 9)
+				ss := slideshow.New(testutil.NopLogger(), lib, planner, bus, 10*time.Second)
+				ch, unsub := bus.Subscribe()
+				defer unsub()
+				go ss.Run(t.Context())
+				receiveNames(t, ch, time.Second)
+
+				ss.Apply(tc.settings)
+				if names := receiveNames(t, ch, time.Second); len(names) != tc.photos {
+					t.Errorf("slide = %v, want %d photo(s)", names, tc.photos)
+				}
+				synctest.Wait()
+				select {
+				case e := <-ch:
+					t.Errorf("a second slide followed: %v", e.Payload)
+				default:
+				}
+			})
+		})
+	}
 }
 
 // idleSlideshow uses an interval long enough that no natural tick fires during a
-// test, so only explicit Next/RestartCycle/SetRandomize drive events.
+// test, so only explicit Next/RestartCycle/Apply drive events.
 func idleSlideshow(lib *library.Library) (*slideshow.Slideshow, *state.Bus) {
 	bus := state.NewBus()
 	ss := slideshow.New(testutil.NopLogger(), lib, newPlannerFor(lib, unknownRatios), bus, 10*time.Second)
@@ -183,36 +217,6 @@ func TestRestartCycleRestartsFromTop(t *testing.T) {
 	ss.RestartCycle()
 	if name := receiveImage(t, ch, time.Second); name != "a.jpg" {
 		t.Errorf("RestartCycle should restart from the top, got %s", name)
-	}
-}
-
-func TestSetRandomizeNoChangeDoesNotRestart(t *testing.T) {
-	lib := library.New([]library.Image{{Name: "a.jpg"}, {Name: "b.jpg"}}, false)
-	ss, bus := idleSlideshow(lib)
-	ch, unsub := bus.Subscribe()
-	defer unsub()
-	go ss.Run(t.Context())
-
-	receiveImage(t, ch, time.Second) // initial a.jpg
-	ss.SetRandomize(false)           // already off → no restart
-	select {
-	case e := <-ch:
-		t.Fatalf("no-change SetRandomize should not publish, got %v", e)
-	case <-time.After(50 * time.Millisecond):
-	}
-}
-
-func TestSetRandomizeChangeRestarts(t *testing.T) {
-	lib := library.New([]library.Image{{Name: "a.jpg"}, {Name: "b.jpg"}}, false)
-	ss, bus := idleSlideshow(lib)
-	ch, unsub := bus.Subscribe()
-	defer unsub()
-	go ss.Run(t.Context())
-
-	receiveImage(t, ch, time.Second) // initial a.jpg
-	ss.SetRandomize(true)            // change → restart → publishes a fresh cycle's first slide
-	if name := receiveImage(t, ch, time.Second); name == "" {
-		t.Error("SetRandomize change should restart and publish a slide")
 	}
 }
 
@@ -273,12 +277,6 @@ func TestPublishesPairedSlide(t *testing.T) {
 	if len(names) != 2 || names[0] != "p1.jpg" || names[1] != "p2.jpg" {
 		t.Errorf("expected paired slide [p1.jpg p2.jpg], got %v", names)
 	}
-}
-
-func TestSetSplitConfigDoesNotPanic(_ *testing.T) {
-	lib := library.New([]library.Image{{Name: "a.jpg"}, {Name: "b.jpg"}}, false)
-	ss, _ := newSlideshow(lib)
-	ss.SetSplitConfig(false, slideplan.Threshold{Factor: 2.0})
 }
 
 // Library starts empty; an image is added later. The slideshow should resume

@@ -2,6 +2,9 @@ import type { Locator, Page } from '@playwright/test';
 import { expect } from '@playwright/test';
 
 export class KioskPage {
+	readonly stage: Locator;
+	readonly slideBottom: Locator;
+	readonly bottomPanes: Locator;
 	readonly imgBottom: Locator;
 	readonly slideTop: Locator;
 	readonly overlay: Locator;
@@ -20,6 +23,9 @@ export class KioskPage {
 	readonly tapNext: Locator;
 
 	constructor(private readonly page: Page) {
+		this.stage = page.getByTestId('kiosk-stage');
+		this.slideBottom = page.getByTestId('kiosk-slide-bottom');
+		this.bottomPanes = this.slideBottom.locator('> img');
 		this.imgBottom = page.getByTestId('kiosk-img-bottom');
 		this.slideTop = page.getByTestId('kiosk-slide-top');
 		this.overlay = page.getByTestId('kiosk-overlay');

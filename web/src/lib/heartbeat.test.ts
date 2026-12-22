@@ -34,15 +34,60 @@ describe('Heartbeat', () => {
 		hb.stop();
 	});
 
-	it('reports the screen aspect ratio (width/height)', () => {
-		vi.stubGlobal('window', { innerWidth: 1600, innerHeight: 900 });
-		const hb = new Heartbeat();
-		hb.start();
-		expect(mockHeartbeat).toHaveBeenCalledWith(
-			expect.objectContaining({ query: expect.objectContaining({ aspect: 1600 / 900 }) })
-		);
-		hb.stop();
-		vi.unstubAllGlobals();
+	describe('window size', () => {
+		let win: { innerWidth: number; innerHeight: number };
+		let listeners: Map<string, () => void>;
+
+		beforeEach(() => {
+			listeners = new Map();
+			win = Object.assign(
+				{ innerWidth: 1600, innerHeight: 900 },
+				{
+					addEventListener: (type: string, fn: () => void) => listeners.set(type, fn),
+					removeEventListener: (type: string) => listeners.delete(type)
+				}
+			);
+			vi.stubGlobal('window', win);
+		});
+
+		afterEach(() => vi.unstubAllGlobals());
+
+		const size = (width: number, height: number) =>
+			expect.objectContaining({ query: expect.objectContaining({ width, height }) });
+
+		it('is on the first beat', () => {
+			const hb = new Heartbeat();
+			hb.start();
+			expect(mockHeartbeat).toHaveBeenLastCalledWith(size(1600, 900));
+			hb.stop();
+		});
+
+		it('is reported once a resize settles', () => {
+			const hb = new Heartbeat();
+			hb.start();
+			listeners.get('resize')?.();
+			vi.advanceTimersByTime(300);
+			win.innerWidth = 900;
+			win.innerHeight = 1600;
+			listeners.get('resize')?.();
+
+			vi.advanceTimersByTime(499);
+			expect(mockHeartbeat).toHaveBeenCalledTimes(1);
+			vi.advanceTimersByTime(1);
+			expect(mockHeartbeat).toHaveBeenCalledTimes(2);
+			expect(mockHeartbeat).toHaveBeenLastCalledWith(size(900, 1600));
+			hb.stop();
+		});
+
+		it('is not reported after stop()', () => {
+			const hb = new Heartbeat();
+			hb.start();
+			listeners.get('resize')?.();
+			hb.stop();
+			vi.advanceTimersByTime(1000);
+			expect(mockHeartbeat).toHaveBeenCalledTimes(1);
+			expect(listeners.size).toBe(0);
+		});
 	});
 
 	it('continues on network errors', async () => {

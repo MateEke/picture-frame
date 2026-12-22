@@ -14,6 +14,8 @@ export class SettingsPage {
 	readonly scheduleOffClear: Locator;
 	readonly scheduleSummary: Locator;
 	readonly rotation: Locator;
+	readonly backend: Locator;
+	readonly marginsError: Locator;
 	readonly output: Locator;
 	readonly outputList: Locator;
 	readonly outputHint: Locator;
@@ -72,6 +74,8 @@ export class SettingsPage {
 		this.scheduleOffClear = page.getByTestId('schedule-off-clear');
 		this.scheduleSummary = page.getByTestId('schedule-summary');
 		this.rotation = page.getByTestId('setting-rotation');
+		this.backend = page.getByTestId('setting-backend');
+		this.marginsError = page.getByText('Use whole pixels, 0 or more.', { exact: true });
 		this.output = page.getByTestId('setting-output').getByRole('combobox');
 		this.outputList = page
 			.getByTestId('setting-output')
@@ -135,6 +139,10 @@ export class SettingsPage {
 		if (!(await this.intervalAmount.isVisible())) await this.intervalValue.click();
 		await this.intervalAmount.fill(amount);
 		await this.intervalUnit.selectOption(unit);
+	}
+
+	margin(edge: 'top' | 'right' | 'bottom' | 'left'): Locator {
+		return this.page.getByTestId(`setting-margin-${edge}`);
 	}
 
 	async goto(): Promise<void> {

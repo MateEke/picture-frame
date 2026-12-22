@@ -30,11 +30,12 @@ func copyTier1(dst *config.Config, src config.Config) {
 	dst.Display.HideClockDate = src.Display.HideClockDate
 	dst.Display.Timezone = src.Display.Timezone
 	dst.Display.Rotation = src.Display.Rotation // applied live via Rotator.Set
+	dst.Display.Margins = src.Display.Margins
 	dst.Display.Labels = src.Display.Labels
 	dst.Display.Schedule = src.Display.Schedule
 	dst.Slideshow.Interval = src.Slideshow.Interval
 	dst.Slideshow.Randomize = src.Slideshow.Randomize
-	dst.Slideshow.SplitScreen = src.Slideshow.SplitScreen // slideshow.SetSplitConfig
+	dst.Slideshow.SplitScreen = src.Slideshow.SplitScreen // slideshow.Apply
 	dst.Slideshow.PairThreshold = src.Slideshow.PairThreshold
 	dst.Weather.PollInterval = src.Weather.PollInterval
 	dst.Weather.RetryInterval = src.Weather.RetryInterval
@@ -178,11 +179,13 @@ func (s *server) handlePutConfig(input *putConfigInput) (*putConfigOutput, error
 	}
 
 	s.mu.Lock()
+	applyTier1ToRunning(&s.running, newCfg)
+	running := s.running
+	// Before ApplyLive, whose slide change must already fit the new margins.
+	s.updateAspect()
 	if s.liveConfig != nil {
 		s.liveConfig.ApplyLive(newCfg)
 	}
-	applyTier1ToRunning(&s.running, newCfg)
-	running := s.running
 	s.mu.Unlock()
 
 	s.bus.Publish(state.Event{Kind: state.KindKiosk, Payload: KioskEventPayload(newCfg, s.weatherActive)})

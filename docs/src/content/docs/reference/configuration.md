@@ -36,6 +36,19 @@ See [Slideshow & display](/manual/slideshow-display/).
 | `hide_clock_date` | boolean  | `false`  | Hide the clock and date on the frame. With no readings configured, the whole overlay hides. **(live)** |
 | `timezone`        | string   | (device) | IANA time zone for the clock and date, such as `Europe/Budapest`. Empty follows the device. **(live)** |
 
+### `[display.margins]`
+
+Space to leave empty at each side of the screen, for example behind a picture-frame mat, in whole
+pixels. The sides are those of the displayed picture, after rotation. Margins that would leave less than
+100 pixels of width or height are ignored. **(live)**
+
+| Key      | Type    | Default | Description          |
+| -------- | ------- | ------- | -------------------- |
+| `top`    | integer | `0`     | Space at the top.    |
+| `right`  | integer | `0`     | Space on the right.  |
+| `bottom` | integer | `0`     | Space at the bottom. |
+| `left`   | integer | `0`     | Space on the left.   |
+
 ### `[display.labels]`
 
 Captions under the readings on the frame. An empty value hides that caption. **(live)**

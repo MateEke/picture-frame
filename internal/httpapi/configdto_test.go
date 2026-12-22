@@ -35,6 +35,11 @@ func TestKioskEventPayload(t *testing.T) {
 		t.Errorf("labels: got %+v, want %+v", got.Labels, wantLabels)
 	}
 
+	cfg.Display.Margins = config.MarginsConfig{Top: 1, Right: 2, Bottom: 3, Left: 4}
+	if got, want := KioskEventPayload(cfg, true).Margins, (state.KioskMargins{Top: 1, Right: 2, Bottom: 3, Left: 4}); got != want {
+		t.Errorf("margins: got %+v, want %+v", got, want)
+	}
+
 	if KioskEventPayload(cfg, false).Weather {
 		t.Error("weather: want false when not weatherActive")
 	}
@@ -237,6 +242,23 @@ func TestDisplayRotationRoundTrip(t *testing.T) {
 	}
 	if out.Display.Rotation != 270 {
 		t.Errorf("applyDTO rotation = %d, want 270", out.Display.Rotation)
+	}
+}
+
+func TestDisplayMarginsRoundTrip(t *testing.T) {
+	cfg := fullTestConfig()
+	cfg.Display.Margins = config.MarginsConfig{Top: 1, Right: 2, Bottom: 3, Left: 4}
+	dto := toDTO(cfg)
+	if want := (MarginsDTO{Top: 1, Right: 2, Bottom: 3, Left: 4}); dto.Display.Margins != want {
+		t.Fatalf("toDTO margins = %+v, want %+v", dto.Display.Margins, want)
+	}
+	dto.Display.Margins = MarginsDTO{Top: 5, Right: 6, Bottom: 7, Left: 8}
+	out, err := applyDTO(dto, cfg)
+	if err != nil {
+		t.Fatalf("applyDTO: %v", err)
+	}
+	if want := (config.MarginsConfig{Top: 5, Right: 6, Bottom: 7, Left: 8}); out.Display.Margins != want {
+		t.Errorf("applyDTO margins = %+v, want %+v", out.Display.Margins, want)
 	}
 }
 
@@ -500,6 +522,7 @@ func TestApplyTier1CoversAllTier1Fields(t *testing.T) {
 	saved.Display.Locale = "hu-HU"
 	saved.Display.Labels = config.KioskLabelsConfig{Outside: "Udvar", Inside: "Nappali", Humidity: "Pára"}
 	saved.Display.Schedule = config.ScheduleConfig{OffAt: "22:30", OnAt: "06:45"}
+	saved.Display.Margins = config.MarginsConfig{Top: 1, Right: 2, Bottom: 3, Left: 4}
 	saved.Slideshow.Interval = config.Duration{Duration: 5 * time.Minute}
 	saved.Slideshow.Randomize = !saved.Slideshow.Randomize
 	saved.Weather.PollInterval = config.Duration{Duration: 5 * time.Minute}
@@ -525,6 +548,7 @@ func TestNeedsRestartTier1FieldsAreLive(t *testing.T) {
 		{"display.hide_clock_date", func(c *config.Config) { c.Display.HideClockDate = !c.Display.HideClockDate }},
 		{"display.timezone", func(c *config.Config) { c.Display.Timezone = "America/New_York" }},
 		{"display.rotation", func(c *config.Config) { c.Display.Rotation = 90 }},
+		{"display.margins", func(c *config.Config) { c.Display.Margins.Left = 20 }},
 		{"display.labels", func(c *config.Config) { c.Display.Labels.Outside = "Garden" }},
 		{"display.schedule", func(c *config.Config) { c.Display.Schedule.OffAt = "21:00" }},
 		{"slideshow.interval", func(c *config.Config) { c.Slideshow.Interval = config.Duration{Duration: 5 * time.Minute} }},

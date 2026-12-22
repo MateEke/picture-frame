@@ -17,7 +17,7 @@
 		vertical?: boolean;
 	} & HTMLAttributes<HTMLDivElement> = $props();
 
-	// The kiosk follows its viewport in pure CSS; the dashboard preview, whose
+	// The kiosk follows its stage in pure CSS; the dashboard preview, whose
 	// orientation is the frame's not the admin window's, sets vertical explicitly.
 	function directionClass(v: boolean | undefined): string {
 		if (v === undefined) return 'portrait:flex-col';

@@ -70,11 +70,20 @@ type DisplayDTO struct {
 	Backend       string         `json:"backend" enum:"wlopm,vcgencmd"`
 	Output        string         `json:"output" doc:"Connector to drive, e.g. \"HDMI-A-1\" or \"DSI-1\". Empty auto-detects (wlopm only)"`
 	Rotation      int            `json:"rotation" enum:"0,90,180,270" doc:"Counter-clockwise screen rotation in degrees (wlopm only); applied live via wlr-randr"`
+	Margins       MarginsDTO     `json:"margins"`
 	Locale        string         `json:"locale" doc:"BCP-47 date/time locale for the kiosk clock, e.g. en-US"`
 	HideClockDate bool           `json:"hide_clock_date" doc:"Hide the clock and date block on the kiosk overlay"`
 	Timezone      string         `json:"timezone" doc:"IANA timezone for the kiosk clock/date, e.g. Europe/Budapest; empty uses the browser timezone"`
 	Labels        KioskLabelsDTO `json:"labels"`
 	Schedule      ScheduleDTO    `json:"schedule"`
+}
+
+// MarginsDTO maps config.MarginsConfig.
+type MarginsDTO struct {
+	Top    int `json:"top" minimum:"0" doc:"Empty space at the top edge, in pixels"`
+	Right  int `json:"right" minimum:"0" doc:"Empty space at the right edge, in pixels"`
+	Bottom int `json:"bottom" minimum:"0" doc:"Empty space at the bottom edge, in pixels"`
+	Left   int `json:"left" minimum:"0" doc:"Empty space at the left edge, in pixels"`
 }
 
 // ScheduleDTO maps config.ScheduleConfig.
@@ -201,6 +210,7 @@ func toDTO(cfg config.Config) ConfigDTO {
 			Backend:       cfg.Display.Backend,
 			Output:        cfg.Display.Output,
 			Rotation:      cfg.Display.Rotation,
+			Margins:       MarginsDTO(cfg.Display.Margins),
 			Locale:        cfg.Display.Locale,
 			HideClockDate: cfg.Display.HideClockDate,
 			Timezone:      cfg.Display.Timezone,
@@ -333,6 +343,7 @@ func applyDisplayDTO(dst *config.DisplayConfig, dto DisplayDTO) error {
 	dst.Backend = dto.Backend
 	dst.Output = dto.Output
 	dst.Rotation = dto.Rotation
+	dst.Margins = config.MarginsConfig(dto.Margins)
 	dst.Locale = dto.Locale
 	dst.HideClockDate = dto.HideClockDate
 	dst.Timezone = dto.Timezone
@@ -504,6 +515,7 @@ func KioskEventPayload(cfg config.Config, weatherActive bool) state.KioskPayload
 		Sensors:       config.SensorKeys(cfg.Sensors),
 		Weather:       weatherActive,
 		Labels:        labelsToState(cfg.Display.Labels),
+		Margins:       state.KioskMargins(cfg.Display.Margins),
 	}
 }
 

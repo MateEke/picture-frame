@@ -362,6 +362,7 @@ describe('SSESubscriber', () => {
 				labels: { outside: 'Out', inside: 'In', humidity: 'Hum' },
 				locale: 'en-US',
 				hide_clock_date: false,
+				margins: { top: 0, right: 0, bottom: 0, left: 0 },
 				timezone: '',
 				sensors: ['inside:temperature'],
 				weather: true

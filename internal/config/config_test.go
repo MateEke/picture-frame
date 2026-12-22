@@ -956,3 +956,51 @@ on_at = "07:00"
 		t.Errorf("schedule: got %+v, want %+v", cfg.Display.Schedule, want)
 	}
 }
+
+func TestMarginsAspect(t *testing.T) {
+	cases := []struct {
+		name          string
+		width, height int
+		margins       config.MarginsConfig
+		wantW, wantH  float64
+	}{
+		{"none", 1366, 768, config.MarginsConfig{}, 1366, 768},
+		{"landscape opening", 1920, 1080, config.MarginsConfig{Top: 51, Right: 308, Bottom: 51, Left: 307}, 1305, 978},
+		{"portrait opening", 1920, 1080, config.MarginsConfig{Top: 40, Right: 560, Bottom: 40, Left: 560}, 800, 1000},
+		{"narrowest usable", 1920, 1080, config.MarginsConfig{Right: 910, Left: 910}, 100, 1080},
+		{"too narrow", 1920, 1080, config.MarginsConfig{Right: 911, Left: 910}, 1920, 1080},
+		{"lowest usable", 1920, 1080, config.MarginsConfig{Top: 490, Bottom: 490}, 1920, 100},
+		{"too low", 1920, 1080, config.MarginsConfig{Top: 491, Bottom: 490}, 1920, 1080},
+		{"too narrow once rotated", 1080, 1920, config.MarginsConfig{Right: 500, Left: 500}, 1080, 1920},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got, want := tc.margins.Aspect(tc.width, tc.height), tc.wantW/tc.wantH; got != want {
+				t.Errorf("Aspect = %v, want %v", got, want)
+			}
+		})
+	}
+}
+
+func TestNormalizeClampsNegativeMargins(t *testing.T) {
+	cfg := config.Config{}
+	cfg.Display.Margins = config.MarginsConfig{Top: -5, Right: 10, Bottom: -1, Left: -2}
+	cfg.Normalize()
+	if want := (config.MarginsConfig{Right: 10}); cfg.Display.Margins != want {
+		t.Errorf("margins = %+v, want %+v", cfg.Display.Margins, want)
+	}
+}
+
+func TestLoadNegativeMarginStillStarts(t *testing.T) {
+	path := write(t, t.TempDir(), "config.toml", "[display.margins]\ntop = -5\nleft = 12\n")
+	cfg, err := config.Load(path, "")
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	if err := cfg.Validate(); err != nil {
+		t.Errorf("Validate: %v", err)
+	}
+	if want := (config.MarginsConfig{Left: 12}); cfg.Display.Margins != want {
+		t.Errorf("margins = %+v, want %+v", cfg.Display.Margins, want)
+	}
+}

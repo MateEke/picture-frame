@@ -35,6 +35,48 @@ describe('settings validate', () => {
 		});
 	});
 
+	describe('display', () => {
+		const withLeft = (left: number | null | undefined) => {
+			const cfg = createEmptyConfig();
+			cfg.display.margins.left = left as number;
+			return cfg;
+		};
+
+		it.each([-1, 1.5])('rejects %s as a margin', (left) => {
+			const r = validate(withLeft(left));
+			expect(r.display.margins).toBe('Use whole pixels, 0 or more.');
+			expect(r.issues).toEqual([
+				{ section: 'display', message: 'Screen margins: use whole pixels, 0 or more.' }
+			]);
+		});
+
+		// A cleared number input binds null or undefined.
+		it.each([0, 12, null, undefined])('accepts %s as a margin', (left) => {
+			const r = validate(withLeft(left));
+			expect(r.display.margins).toBeUndefined();
+			expect(r.issues).toEqual([]);
+		});
+
+		it('checks every edge', () => {
+			for (const edge of ['top', 'right', 'bottom', 'left'] as const) {
+				const cfg = createEmptyConfig();
+				cfg.display.margins[edge] = -1;
+				expect(validate(cfg).issues).toHaveLength(1);
+			}
+		});
+
+		it('lists between essentials and library', () => {
+			const cfg = withLeft(-1);
+			cfg.display.schedule = { off_at: '07:00', on_at: '07:00' };
+			cfg.library.backend = 'immich';
+			expect(validate(cfg).issues.map((i) => i.section)).toEqual([
+				'essentials',
+				'display',
+				'library'
+			]);
+		});
+	});
+
 	describe('library', () => {
 		it('requires a share URL for the immich backend', () => {
 			const cfg = createEmptyConfig();
