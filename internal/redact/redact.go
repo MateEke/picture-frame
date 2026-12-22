@@ -1,7 +1,11 @@
-// Package redact scrubs sensitive details from strings shown in the admin UI.
+// Package redact scrubs sensitive details from errors before they are logged or shown.
 package redact
 
-import "regexp"
+import (
+	"errors"
+	"net/url"
+	"regexp"
+)
 
 var pathRe = regexp.MustCompile(`/(?:home|var|etc|tmp|opt|usr|root|mnt|run|srv)\S*`)
 
@@ -14,4 +18,13 @@ func Path(s string) string {
 		s = s[:maxLen] + "…"
 	}
 	return s
+}
+
+// URL unwraps a *url.Error to its cause, because the URL in its message can
+// carry keys and passwords.
+func URL(err error) error {
+	if uerr, ok := errors.AsType[*url.Error](err); ok {
+		return uerr.Err
+	}
+	return err
 }

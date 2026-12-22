@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/MateEke/picture-frame/internal/library"
+	"github.com/MateEke/picture-frame/internal/redact"
 )
 
 // httpError lets callers branch on HTTP status without parsing strings.
@@ -142,7 +143,7 @@ func (c *Client) ensureAuth(ctx context.Context) error {
 	req.Header.Set("Content-Type", "application/json")
 	resp, err := c.http.Do(req)
 	if err != nil {
-		return fmt.Errorf("immich: shared-link login: %w", err)
+		return fmt.Errorf("immich: shared-link login: %w", redact.URL(err))
 	}
 	defer resp.Body.Close()
 	switch resp.StatusCode {
@@ -203,7 +204,7 @@ func (c *Client) albumChanged(ctx context.Context, albumID string) (changed bool
 	}
 	resp, err := c.http.Do(req)
 	if err != nil {
-		return false, "", fmt.Errorf("immich: album gate: %w", err)
+		return false, "", fmt.Errorf("immich: album gate: %w", redact.URL(err))
 	}
 	defer resp.Body.Close()
 	switch resp.StatusCode {
@@ -320,7 +321,7 @@ func (c *Client) do(ctx context.Context, u string) (*http.Response, error) {
 	c.addAuthCookie(req)
 	resp, err := c.http.Do(req)
 	if err != nil {
-		return nil, err
+		return nil, redact.URL(err)
 	}
 	if resp.StatusCode != http.StatusOK {
 		_ = resp.Body.Close()
@@ -348,7 +349,7 @@ func (c *Client) url(path string, extra url.Values) string {
 func parseShareURL(shareURL string) (base string, ref shareRef, err error) {
 	u, err := url.Parse(shareURL)
 	if err != nil {
-		return "", shareRef{}, fmt.Errorf("immich: parse share url: %w", err)
+		return "", shareRef{}, fmt.Errorf("immich: parse share url: %w", redact.URL(err))
 	}
 	if u.Scheme != "https" && u.Scheme != "http" {
 		return "", shareRef{}, fmt.Errorf("immich: share url must be http(s), got %q", u.Scheme)

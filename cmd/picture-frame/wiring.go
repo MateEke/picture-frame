@@ -142,7 +142,7 @@ func startLibrarySyncer(ctx context.Context, log *slog.Logger, cfg *config.Confi
 	interval := cfg.Library.Immich.SyncInterval.Duration
 	syncer := library.NewSyncer(log, client, lib, root, interval, slides, library.WithAspectStore(aspect))
 	go syncer.Run(ctx)
-	log.Info("library: immich syncer started", "share_url", cfg.Library.Immich.ShareURL, "interval", interval)
+	log.Info("library: immich syncer started", "interval", interval)
 	return syncer, nil
 }
 

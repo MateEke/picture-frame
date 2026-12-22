@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"log/slog"
 	"net/http"
@@ -679,5 +680,58 @@ func TestListErrorsOnMissingAlbumID(t *testing.T) {
 
 	if _, err := c.List(context.Background()); err == nil {
 		t.Error("expected error for share with no album")
+	}
+}
+
+type failingTransport struct {
+	next http.RoundTripper
+	path string
+}
+
+func (f failingTransport) RoundTrip(r *http.Request) (*http.Response, error) {
+	if strings.HasPrefix(r.URL.Path, f.path) {
+		return nil, errors.New("connection refused")
+	}
+	return f.next.RoundTrip(r)
+}
+
+func TestParseErrorHidesShareKey(t *testing.T) {
+	_, err := immich.New(immich.Config{ShareURL: "https://host:port/share/" + testKey})
+	if err == nil {
+		t.Fatal("expected error for an invalid port")
+	}
+	if strings.Contains(err.Error(), testKey) {
+		t.Errorf("share key leaked: %v", err)
+	}
+}
+
+func TestRequestErrorsHideShareKey(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = io.WriteString(w, `{"album":{"id":"`+testAlbumID+`"}}`)
+	}))
+	defer srv.Close()
+
+	for _, tc := range []struct{ name, path, password string }{
+		{"login", "/api/shared-links/login", testPassword},
+		{"share", "/api/shared-links/me", ""},
+		{"album", "/api/albums/", ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			c, err := immich.New(immich.Config{
+				ShareURL: srv.URL + "/share/" + testKey,
+				Password: tc.password,
+				HTTP:     &http.Client{Transport: failingTransport{srv.Client().Transport, tc.path}},
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			_, err = c.List(t.Context())
+			if err == nil || !strings.Contains(err.Error(), "connection refused") {
+				t.Fatalf("List error = %v, want connection refused", err)
+			}
+			if strings.Contains(err.Error(), testKey) {
+				t.Errorf("share key leaked: %v", err)
+			}
+		})
 	}
 }
