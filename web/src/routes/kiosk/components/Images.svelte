@@ -47,6 +47,7 @@
 		'fixed top-0 left-0 transform-gpu will-change-[opacity]',
 		fader.transitioning ? 'transition-opacity duration-3000 ease-in-out' : ''
 	]}
+	data-testid="kiosk-slide-top"
 	style="opacity: {fader.topOp}"
 	ontransitionend={(e) => {
 		if (e.propertyName === 'opacity') fader.onTransitionEnd();

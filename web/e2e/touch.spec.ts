@@ -23,6 +23,23 @@ test.describe('kiosk touch navigation', () => {
 		expect(await kiosk.waitForImageChange(second)).toBe(first);
 	});
 
+	test('a slide that arrives during a fade is shown after it', async ({ kiosk, page, pf }) => {
+		test.slow(); // two full crossfades
+		const swapOpacities = await kiosk.recordSwapOpacities();
+		const first = String(await kiosk.currentImageSrc());
+		for (let i = 0; i < 2; i++) {
+			const res = await page.request.post(`${pf.baseURL}/api/slideshow/next`);
+			expect(res.ok()).toBeTruthy();
+		}
+
+		const second = await kiosk.waitForImageChange(first);
+		expect(await kiosk.waitForImageChange(second)).not.toBe(first);
+
+		const opacities = await swapOpacities();
+		expect(opacities).toHaveLength(2);
+		for (const o of opacities) expect(o).toBeLessThan(0.01);
+	});
+
 	test('a tap over the overlay still registers', async ({ kiosk }) => {
 		const first = String(await kiosk.currentImageSrc());
 		await kiosk.tapAt(0.75, 0.95); // inside the overlay band, right half

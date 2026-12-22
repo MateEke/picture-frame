@@ -32,7 +32,7 @@ describe('Fader', () => {
 		f.show('/img/2'); // Starts crossfade
 
 		expect(f.topSrc).toBe('/img/2');
-		expect(f.transitioning).toBe(true);
+		expect(f.busy).toBe(true);
 		expect(f.topOp).toBe(0.001); // Hasn't faded yet
 
 		f.onTopLoad();
@@ -63,13 +63,162 @@ describe('Fader', () => {
 		expect(f.topOp).toBe(0.001); // The invisible snap back
 	});
 
-	it('drops concurrent show() requests while a fade is in flight', () => {
+	function finishFade(f: Fader) {
+		f.onTopLoad();
+		vi.advanceTimersByTime(1000);
+		f.onTransitionEnd();
+		f.onBottomLoad();
+	}
+
+	it('shows a slide requested during a fade once that fade completes', () => {
 		const f = new Fader();
 		f.show('/img/1');
-		f.show('/img/2'); // Locks the fader
+		f.show('/img/2');
 
-		f.show('/img/3'); // Should be ignored
+		f.show('/img/3');
+		expect(f.topSrc).toBe('/img/2'); // the running fade is not disturbed
+
+		finishFade(f);
+		expect(f.bottomSrc).toBe('/img/2');
+		expect(f.topSrc).toBe('/img/3');
+
+		finishFade(f);
+		expect(f.bottomSrc).toBe('/img/3');
+		expect(f.busy).toBe(false);
+	});
+
+	it('keeps only the latest slide requested during a fade', () => {
+		const f = new Fader();
+		f.show('/img/1');
+		f.show('/img/2');
+		f.show('/img/3');
+		f.show('/img/4');
+
+		finishFade(f);
+		expect(f.topSrc).toBe('/img/4');
+		finishFade(f);
+		expect(f.busy).toBe(false);
+	});
+
+	it('forgets the waiting slide when the one fading in is requested again', () => {
+		const f = new Fader();
+		f.show('/img/1');
+		f.show('/img/2');
+		f.show('/img/3');
+		f.show('/img/2');
+
+		finishFade(f);
 		expect(f.topSrc).toBe('/img/2');
+		expect(f.busy).toBe(false);
+	});
+
+	it('does not wait for the slide already fading in', () => {
+		const f = new Fader();
+		f.show('/img/1');
+		f.show('/img/2');
+		f.show('/img/2');
+
+		f.onTopError();
+		expect(f.topSrc).toBe('/img/1');
+		expect(f.busy).toBe(false);
+	});
+
+	it('does not let a stray load fade in the next slide early', () => {
+		const f = new Fader();
+		f.show('/img/1');
+		f.onTopLoad();
+		f.show('/img/2');
+
+		vi.advanceTimersByTime(1000);
+		expect(f.topOp).toBe(0.001);
+	});
+
+	it('shows the waiting slide after the current one fails to load', () => {
+		const f = new Fader();
+		f.show('/img/1');
+		f.show('/img/2');
+		f.show('/img/3');
+
+		f.onTopError();
+		expect(f.bottomSrc).toBe('/img/1');
+		expect(f.topSrc).toBe('/img/3');
+		expect(f.busy).toBe(true);
+	});
+
+	it('finishes the running fade when the bottom layer fails under it', () => {
+		const f = new Fader();
+		f.show('/img/1');
+		f.show('/img/2');
+		f.show('/img/3');
+
+		f.onTopLoad();
+		vi.advanceTimersByTime(1000);
+		f.onBottomError();
+		f.onTransitionEnd();
+		f.onBottomLoad();
+		expect(f.bottomSrc).toBe('/img/2');
+		expect(f.topSrc).toBe('/img/3');
+		expect(f.topOp).toBe(0.001);
+	});
+
+	it('does not fade in the waiting slide early after a late load stalls', () => {
+		const f = new Fader(1000, 30_000);
+		f.show('/img/1');
+		f.show('/img/2');
+		f.show('/img/3');
+		vi.advanceTimersByTime(29_500);
+		f.onTopLoad();
+
+		vi.advanceTimersByTime(500); // stalled; the waiting slide takes over
+		expect(f.topSrc).toBe('/img/3');
+		vi.advanceTimersByTime(1000);
+		expect(f.topOp).toBe(0.001); // it has not loaded yet
+	});
+
+	it('can retry the first image after both it and the next one failed', () => {
+		const f = new Fader();
+		f.show('/img/1');
+		f.show('/img/2');
+		f.onBottomError();
+		f.onTopError();
+
+		f.show('/img/1');
+		expect(f.bottomSrc).toBe('/img/1');
+	});
+
+	it('stop() cancels a fade-in that has not started', () => {
+		const f = new Fader();
+		f.show('/img/1');
+		f.show('/img/2');
+		f.onTopLoad();
+		f.stop();
+
+		vi.advanceTimersByTime(1000);
+		expect(f.topOp).toBe(0.001);
+	});
+
+	it('stop() forgets the waiting slide', () => {
+		const f = new Fader();
+		f.show('/img/1');
+		f.show('/img/2');
+		f.show('/img/3');
+		f.stop();
+
+		f.show('/img/4');
+		finishFade(f);
+		expect(f.topSrc).toBe('/img/4');
+		expect(f.busy).toBe(false);
+	});
+
+	it('enables the opacity transition only for the fade-in', () => {
+		const f = new Fader();
+		f.show('/img/1');
+		f.show('/img/2');
+		expect(f.transitioning).toBe(false);
+
+		f.onTopLoad();
+		vi.advanceTimersByTime(1000);
+		expect(f.transitioning).toBe(true);
 	});
 
 	it('no-ops when the URL is already showing in either layer', () => {
@@ -96,7 +245,7 @@ describe('Fader', () => {
 		// Cycle 3: Crossfade to 'c'
 		f.show('/img/c');
 		expect(f.topSrc).toBe('/img/c');
-		expect(f.transitioning).toBe(true);
+		expect(f.busy).toBe(true);
 
 		f.onTopLoad();
 		vi.advanceTimersByTime(1000);
@@ -164,7 +313,7 @@ describe('Fader', () => {
 
 		f.onBottomLoad(); // bottomSrc !== topSrc → must not reset the transition
 
-		expect(f.transitioning).toBe(true);
+		expect(f.busy).toBe(true);
 		expect(f.topSrc).toBe('/img/2');
 	});
 
@@ -180,7 +329,7 @@ describe('Fader', () => {
 
 		f.show('/img/3'); // must not be locked out
 		expect(f.topSrc).toBe('/img/3');
-		expect(f.transitioning).toBe(true);
+		expect(f.busy).toBe(true);
 	});
 
 	it('ignores a stray top error when no crossfade is in flight', () => {
@@ -188,6 +337,7 @@ describe('Fader', () => {
 		f.show('/img/1');
 		f.onTopError();
 		expect(f.bottomSrc).toBe('/img/1');
+		expect(f.topSrc).toBe('');
 		expect(f.transitioning).toBe(false);
 	});
 
@@ -197,10 +347,10 @@ describe('Fader', () => {
 		f.show('/img/2'); // top never loads and never errors (hung connection)
 
 		vi.advanceTimersByTime(29_999);
-		expect(f.transitioning).toBe(true);
+		expect(f.busy).toBe(true);
 
 		vi.advanceTimersByTime(1);
-		expect(f.transitioning).toBe(false);
+		expect(f.busy).toBe(false);
 
 		f.show('/img/3'); // recovered: next image goes through
 		expect(f.topSrc).toBe('/img/3');

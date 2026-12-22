@@ -3,6 +3,7 @@ import { expect } from '@playwright/test';
 
 export class KioskPage {
 	readonly imgBottom: Locator;
+	readonly slideTop: Locator;
 	readonly overlay: Locator;
 	readonly clock: Locator;
 	readonly clockBlock: Locator;
@@ -20,6 +21,7 @@ export class KioskPage {
 
 	constructor(private readonly page: Page) {
 		this.imgBottom = page.getByTestId('kiosk-img-bottom');
+		this.slideTop = page.getByTestId('kiosk-slide-top');
 		this.overlay = page.getByTestId('kiosk-overlay');
 		this.clock = page.getByTestId('kiosk-clock');
 		this.clockBlock = page.getByTestId('kiosk-clock-block');
@@ -65,6 +67,25 @@ export class KioskPage {
 	async waitForImageChange(from: string, timeoutMs = 10_000): Promise<string> {
 		await expect(this.imgBottom).not.toHaveAttribute('src', from, { timeout: timeoutMs });
 		return String(await this.currentImageSrc());
+	}
+
+	/** Records the top layer's opacity on each frame where its photo has just changed. */
+	async recordSwapOpacities(): Promise<() => Promise<number[]>> {
+		const recorder = await this.slideTop.evaluateHandle((el) => {
+			const srcs = () =>
+				Array.from(el.querySelectorAll('img'), (i) => i.getAttribute('src')).join('|');
+			const seen: number[] = [];
+			let last = srcs();
+			const sample = () => {
+				const now = srcs();
+				if (now !== last) seen.push(Number(getComputedStyle(el).opacity));
+				last = now;
+				requestAnimationFrame(sample);
+			};
+			requestAnimationFrame(sample);
+			return seen;
+		});
+		return () => recorder.evaluate((seen) => [...seen]);
 	}
 
 	/** The element's translate, in CSS px. */
