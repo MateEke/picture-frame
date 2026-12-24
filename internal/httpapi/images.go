@@ -175,7 +175,7 @@ func (s *server) handleServeImage(_ context.Context, input *ServeImageInput) (*h
 		Body: func(ctx huma.Context) {
 			defer f.Close()
 			r, w := humachi.Unwrap(ctx)
-			w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+			w.Header().Set("Cache-Control", "private, max-age=31536000, immutable")
 			http.ServeContent(w, r, input.Name, info.ModTime(), f)
 		},
 	}, nil
@@ -192,7 +192,6 @@ func (s *server) registerSlideshowRoutes(api huma.API) {
 		Path:          "/api/slideshow/next",
 		Summary:       "Advance slideshow to next image",
 		DefaultStatus: http.StatusNoContent,
-		Middlewares:   huma.Middlewares{markKioskOrigin},
 	}, func(ctx context.Context, _ *struct{}) (*struct{}, error) {
 		s.recordTouch(ctx)
 		if s.slideshow != nil {
@@ -207,7 +206,6 @@ func (s *server) registerSlideshowRoutes(api huma.API) {
 		Path:          "/api/slideshow/prev",
 		Summary:       "Return slideshow to the previous image",
 		DefaultStatus: http.StatusNoContent,
-		Middlewares:   huma.Middlewares{markKioskOrigin},
 	}, func(ctx context.Context, _ *struct{}) (*struct{}, error) {
 		s.recordTouch(ctx)
 		if s.slideshow != nil {

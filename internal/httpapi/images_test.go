@@ -591,8 +591,8 @@ func TestServeHappyPath(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("got %d, want 200", rec.Code)
 	}
-	if cc := rec.Header().Get("Cache-Control"); !strings.Contains(cc, "immutable") {
-		t.Errorf("Cache-Control: got %q, want immutable", cc)
+	if cc := rec.Header().Get("Cache-Control"); cc != "private, max-age=31536000, immutable" {
+		t.Errorf("Cache-Control: got %q, want private and immutable", cc)
 	}
 	if ct := rec.Header().Get("Content-Type"); ct != "image/jpeg" {
 		t.Errorf("Content-Type: got %q, want image/jpeg", ct)

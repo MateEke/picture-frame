@@ -80,8 +80,34 @@ func isLoopback(remoteAddr string) bool {
 	return ip != nil && ip.IsLoopback()
 }
 
+// fromKiosk reports whether r comes from the frame's own screen. A proxy on the
+// frame is loopback too, so a forwarding header, even an empty one, rules it out.
+func fromKiosk(r *http.Request) bool {
+	for _, h := range []string{"X-Forwarded-For", "X-Real-IP", "Forwarded"} {
+		if len(r.Header.Values(h)) > 0 {
+			return false
+		}
+	}
+	return isLoopback(r.RemoteAddr)
+}
+
+type ctxKey int
+
+const kioskOriginKey ctxKey = iota
+
+func markKioskOrigin(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), kioskOriginKey, fromKiosk(r))))
+	})
+}
+
+func onDeviceKiosk(ctx context.Context) bool {
+	onDevice, _ := ctx.Value(kioskOriginKey).(bool)
+	return onDevice
+}
+
 // requireAuth gates /api/* and the kiosk paths behind a session cookie, only
-// when a password is set. Loopback callers reach the kiosk paths uncookied.
+// when a password is set. The on-device kiosk reaches the kiosk paths uncookied.
 func (s *server) requireAuth(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		kiosk := s.kioskPath(r.URL.Path)
@@ -97,7 +123,7 @@ func (s *server) requireAuth(next http.Handler) http.Handler {
 			next.ServeHTTP(w, r)
 			return
 		}
-		if kiosk && isLoopback(r.RemoteAddr) {
+		if kiosk && onDeviceKiosk(r.Context()) {
 			next.ServeHTTP(w, r)
 			return
 		}
