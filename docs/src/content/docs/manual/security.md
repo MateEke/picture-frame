@@ -50,12 +50,20 @@ these matter more than they would on a wired desk:
 
 - **Put it behind a reverse proxy with TLS.** Run a proxy such as Caddy, nginx, or Traefik in
   front of the frame so you reach the admin interface over HTTPS. That encrypts the password and
-  the session cookie in transit. A proxy on your own network can use a certificate from a domain
-  you own or from an internal certificate authority. The frame's own kiosk reaches the backend
-  over loopback and bypasses the proxy, so this does not affect the on-screen display. Only a
-  proxy that the on-device kiosk itself routes through, without an `X-Forwarded-For` header, could
-  briefly confuse the screen-shape detection used for split-screen pairing; it self-corrects on
-  the next heartbeat.
+  the session cookie between your browser and the proxy. If the proxy runs on another machine, the
+  last hop to the frame is still plain HTTP. A proxy on your own network can use a certificate from
+  a domain you own or from an internal certificate authority. The frame's own kiosk reaches the
+  backend over loopback and bypasses the proxy, so this does not affect the on-screen display.
+
+  If the proxy runs on the frame itself:
+  - **It must send `X-Forwarded-For`.** Without that header, its visitors count as the frame's own
+    screen, so they can see the photos, change slides, and wake the screen without the password.
+    Caddy, Traefik, and Apache send it by default. HAProxy needs `option forwardfor`, and nginx
+    needs `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;` next to `proxy_pass`. A
+    plain TCP forwarder cannot send it.
+  - **It must leave port 80 to the frame**, whose own screen uses it. Caddy will not start until
+    you set `auto_https disable_redirects`.
+
 - **Segment the Wi-Fi.** Keep the frame on a separate or guest network, and turn on your access
   point's client isolation so other devices on the Wi-Fi cannot reach it at all. Isolation is
   what closes the sniffing gap that plain HTTP leaves open.

@@ -27,6 +27,9 @@ that. A few behaviors are intentional, documented design rather than vulnerabili
 - **Plain HTTP.** The admin interface serves over HTTP with no certificate. Anyone who can watch
   traffic on the network can capture the password or session cookie. Put it behind a TLS reverse
   proxy and segment the Wi-Fi for real protection.
+- **Proxy on the frame itself.** The frame's own screen connects locally and needs no password. A
+  proxy on the same device must send `X-Forwarded-For`, or its visitors can also see the photos
+  and control the slideshow without one.
 - **Open recovery hotspot.** When no known Wi-Fi is in range, the frame raises an access point so
   you can reconfigure it. That hotspot is open by default. Set an access-point password to close
   it.

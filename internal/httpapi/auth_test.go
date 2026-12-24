@@ -3,6 +3,7 @@ package httpapi_test
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -533,6 +534,50 @@ func TestKioskTouchRoutesGating(t *testing.T) {
 				t.Errorf("remote %s = %d, want 401", path, code)
 			}
 		})
+	}
+}
+
+func TestProxiedLoopbackNeedsSession(t *testing.T) {
+	hash := hashFor(t, "pw")
+	srv := mediaServer(t, hash)
+	routes := []struct{ method, path string }{
+		{http.MethodGet, "/events"},
+		{http.MethodGet, "/img/missing.jpg"},
+		{http.MethodPost, "/api/heartbeat"},
+		{http.MethodPost, "/api/screen/wake"},
+		{http.MethodPost, "/api/slideshow/next"},
+		{http.MethodPost, "/api/slideshow/prev"},
+	}
+	headers := []struct{ name, value string }{
+		{"X-Forwarded-For", "192.0.2.10"},
+		{"X-Real-IP", "192.0.2.10"},
+		{"Forwarded", "for=192.0.2.10"},
+		{"X-Forwarded-For", ""},
+	}
+	code := func(method, path, header, value, token string) int {
+		ctx, cancel := context.WithTimeout(t.Context(), 100*time.Millisecond)
+		defer cancel()
+		req := httptest.NewRequest(method, path, nil).WithContext(ctx)
+		req.RemoteAddr = "127.0.0.1:5000"
+		req.Header.Set(header, value)
+		if token != "" {
+			addSession(req, token)
+		}
+		rec := httptest.NewRecorder()
+		srv.ServeHTTP(rec, req)
+		return rec.Code
+	}
+	for _, rt := range routes {
+		for _, h := range headers {
+			t.Run(fmt.Sprintf("%s %s=%q", rt.path, h.name, h.value), func(t *testing.T) {
+				if got := code(rt.method, rt.path, h.name, h.value, ""); got != http.StatusUnauthorized {
+					t.Errorf("without a session: got %d, want 401", got)
+				}
+				if got := code(rt.method, rt.path, h.name, h.value, validToken(hash)); got == http.StatusUnauthorized {
+					t.Error("with a session: got 401, want pass-through")
+				}
+			})
+		}
 	}
 }
 

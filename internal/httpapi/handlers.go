@@ -92,7 +92,6 @@ func (s *server) registerScreenRoutes(api huma.API) {
 		Path:          "/api/screen/wake",
 		Summary:       "Wake the screen after a kiosk touch",
 		DefaultStatus: http.StatusNoContent,
-		Middlewares:   huma.Middlewares{markKioskOrigin},
 	}, func(ctx context.Context, _ *struct{}) (*struct{}, error) {
 		s.recordTouch(ctx)
 		if err := s.screen.Wake(ctx); err != nil {
@@ -101,26 +100,6 @@ func (s *server) registerScreenRoutes(api huma.API) {
 		}
 		return nil, nil
 	})
-}
-
-// --- Kiosk origin ---
-
-type ctxKey int
-
-const kioskOriginKey ctxKey = iota
-
-// The frame's own screen: loopback with no forwarding headers, since a phone
-// behind a reverse proxy is loopback too.
-func markKioskOrigin(ctx huma.Context, next func(huma.Context)) {
-	onDevice := isLoopback(ctx.RemoteAddr()) &&
-		ctx.Header("X-Forwarded-For") == "" && ctx.Header("X-Real-IP") == ""
-	next(huma.WithValue(ctx, kioskOriginKey, onDevice))
-}
-
-// False on routes without markKioskOrigin.
-func onDeviceKiosk(ctx context.Context) bool {
-	onDevice, _ := ctx.Value(kioskOriginKey).(bool)
-	return onDevice
 }
 
 // The admin UI drives the same routes, so only on-device taps count.
@@ -136,7 +115,7 @@ func (s *server) recordTouch(ctx context.Context) {
 type heartbeatInput struct {
 	// Reporting frontend's build; the update commit gate fires only when the new build beats.
 	Version string `query:"version"`
-	// Kiosk window size, for split-screen pairing; see markKioskOrigin.
+	// Kiosk window size, for split-screen pairing.
 	Width  int `query:"width"`
 	Height int `query:"height"`
 }
@@ -149,11 +128,14 @@ func (s *server) registerHeartbeatRoutes(api huma.API) {
 		Path:          "/api/heartbeat",
 		Summary:       "Record kiosk heartbeat",
 		DefaultStatus: http.StatusNoContent,
-		Middlewares:   huma.Middlewares{markKioskOrigin},
 	}, func(ctx context.Context, input *heartbeatInput) (*struct{}, error) {
+		// A remote viewer can't prove the frame's own screen works.
+		if !onDeviceKiosk(ctx) {
+			return nil, nil
+		}
 		// First: a settings save can hold the lock below for seconds.
 		s.kioskBeater.Beat(input.Version)
-		if input.Width > 0 && input.Height > 0 && onDeviceKiosk(ctx) {
+		if input.Width > 0 && input.Height > 0 {
 			s.mu.Lock()
 			s.screenW, s.screenH = input.Width, input.Height
 			changed := s.updateAspect()

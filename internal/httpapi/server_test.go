@@ -271,7 +271,9 @@ func TestHeartbeatEndpoint(t *testing.T) {
 	})
 
 	rec := httptest.NewRecorder()
-	srv.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/heartbeat?version=v1.2.3", nil))
+	req := httptest.NewRequest(http.MethodPost, "/api/heartbeat?version=v1.2.3", nil)
+	req.RemoteAddr = "127.0.0.1:5000"
+	srv.ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusNoContent {
 		t.Errorf("got %d, want 204", rec.Code)
@@ -316,19 +318,20 @@ func (f *fakeAspectPlanner) SetScreenAspect(a float64) bool {
 	return changed
 }
 
-func TestHeartbeatAspectAuthoritative(t *testing.T) {
+func TestHeartbeatCountsOnlyOnDevice(t *testing.T) {
 	cases := []struct {
-		name, remoteAddr, xff, xrip, size string
-		wantSet                           bool
-		wantVal                           float64
+		name, remoteAddr, header, value, size string
+		wantBeat, wantSet                     bool
+		wantVal                               float64
 	}{
-		{"loopback no proxy sets aspect", "127.0.0.1:5000", "", "", "&width=1920&height=1200", true, 1.6},
-		{"non-loopback ignored", "10.0.0.5:5000", "", "", "&width=1920&height=1200", false, 0},
-		{"loopback with X-Forwarded-For ignored", "127.0.0.1:5000", "9.9.9.9", "", "&width=1920&height=1200", false, 0},
-		{"loopback with X-Real-IP ignored", "127.0.0.1:5000", "", "9.9.9.9", "&width=1920&height=1200", false, 0},
-		{"zero width ignored", "127.0.0.1:5000", "", "", "&width=0&height=1200", false, 0},
-		{"zero height ignored", "127.0.0.1:5000", "", "", "&width=1920&height=0", false, 0},
-		{"no size still beats", "127.0.0.1:5000", "", "", "", false, 0},
+		{"loopback no proxy sets aspect", "127.0.0.1:5000", "", "", "&width=1920&height=1200", true, true, 1.6},
+		{"non-loopback ignored", "10.0.0.5:5000", "", "", "&width=1920&height=1200", false, false, 0},
+		{"loopback with X-Forwarded-For ignored", "127.0.0.1:5000", "X-Forwarded-For", "9.9.9.9", "&width=1920&height=1200", false, false, 0},
+		{"loopback with X-Real-IP ignored", "127.0.0.1:5000", "X-Real-IP", "9.9.9.9", "&width=1920&height=1200", false, false, 0},
+		{"loopback with Forwarded ignored", "127.0.0.1:5000", "Forwarded", "for=9.9.9.9", "&width=1920&height=1200", false, false, 0},
+		{"zero width ignored", "127.0.0.1:5000", "", "", "&width=0&height=1200", true, false, 0},
+		{"zero height ignored", "127.0.0.1:5000", "", "", "&width=1920&height=0", true, false, 0},
+		{"no size still beats", "127.0.0.1:5000", "", "", "", true, false, 0},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -344,11 +347,8 @@ func TestHeartbeatAspectAuthoritative(t *testing.T) {
 
 			req := httptest.NewRequest(http.MethodPost, "/api/heartbeat?version=v1"+tc.size, nil)
 			req.RemoteAddr = tc.remoteAddr
-			if tc.xff != "" {
-				req.Header.Set("X-Forwarded-For", tc.xff)
-			}
-			if tc.xrip != "" {
-				req.Header.Set("X-Real-IP", tc.xrip)
+			if tc.header != "" {
+				req.Header.Set(tc.header, tc.value)
 			}
 			rec := httptest.NewRecorder()
 			srv.ServeHTTP(rec, req)
@@ -362,8 +362,8 @@ func TestHeartbeatAspectAuthoritative(t *testing.T) {
 			if tc.wantSet && planner.lastAspect != tc.wantVal {
 				t.Errorf("aspect = %v, want %v", planner.lastAspect, tc.wantVal)
 			}
-			if beater.calls.Load() != 1 {
-				t.Errorf("Beat should always be called once, got %d", beater.calls.Load())
+			if got := beater.calls.Load() == 1; got != tc.wantBeat {
+				t.Errorf("beat recorded = %v, want %v", got, tc.wantBeat)
 			}
 			assertAspectEvent(t, ch, tc.wantSet, tc.wantVal)
 		})
