@@ -17,7 +17,7 @@ import (
 
 // Syncer reconciles a RemoteAlbum with a local directory and Library on a tick.
 // Files are named "<asset-id>-<version>.jpg" so an edit upstream (new version)
-// becomes a new local file: old version deleted, new version downloaded.
+// becomes a new local file: new version downloaded, old version deleted.
 type Syncer struct {
 	log      *slog.Logger
 	remote   RemoteAlbum
@@ -55,7 +55,7 @@ type SyncerStatus interface {
 	Trigger()
 }
 
-// Advancer is poked when the syncer brings an empty library to non-empty.
+// Advancer is poked when the syncer fills an empty library or replaces all of it.
 type Advancer interface {
 	Next()
 }
@@ -140,11 +140,16 @@ func (s *Syncer) syncOnce(ctx context.Context) {
 		return
 	}
 
-	wasEmpty := s.lib.Len() == 0
 	stale := local.staleAgainst(remote)
+	// Replacements download before the old files go, so swapping out the whole
+	// album doesn't leave the slideshow with nothing to show meanwhile. Empty files
+	// go first: their replacement can have the same name.
 	for _, file := range stale {
-		s.removeFile(file)
+		if file.empty {
+			s.removeFile(file)
+		}
 	}
+	before := s.lib.Len()
 	added, failed := 0, 0
 	for _, a := range local.missingFrom(remote) {
 		if err := s.download(ctx, a); err != nil {
@@ -153,19 +158,34 @@ func (s *Syncer) syncOnce(ctx context.Context) {
 			continue
 		}
 		added++
+		if s.lib.Len() == 1 {
+			s.showNext() // the first photo needn't wait for the rest
+		}
+	}
+	for _, file := range stale {
+		// Shutting down mid-download keeps the old files for the next start.
+		if !file.empty && ctx.Err() == nil {
+			s.removeFile(file)
+		}
 	}
 	if (added > 0 || len(stale) > 0) && s.aspect != nil {
 		if err := s.aspect.Flush(); err != nil {
 			s.log.Warn("library: flush aspect index failed", "err", err)
 		}
 	}
-	if wasEmpty && added > 0 && s.advance != nil {
-		s.advance.Next()
+	if before > 0 && added > 0 && s.lib.Len() == added {
+		s.showNext() // nothing from before is left, including the photo on screen
 	}
 	if failed > 0 {
 		s.setPartial(len(remote), failed)
 	} else {
 		s.setOK(len(remote))
+	}
+}
+
+func (s *Syncer) showNext() {
+	if s.advance != nil {
+		s.advance.Next()
 	}
 }
 
@@ -204,7 +224,7 @@ func (ls localSet) staleAgainst(remote []Asset) []localFile {
 }
 
 // missingFrom returns remote assets that are absent locally (or stale or empty,
-// since those are deleted in the same cycle).
+// since those are replaced in the same cycle).
 func (ls localSet) missingFrom(remote []Asset) []Asset {
 	have := ls.byID()
 	var out []Asset

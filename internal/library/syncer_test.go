@@ -470,6 +470,25 @@ func TestSyncDoesNotAdvanceWhenLibraryWasNonEmpty(t *testing.T) {
 	}
 }
 
+func TestSyncNoAdvanceWhenAlbumIsEmptied(t *testing.T) {
+	root, lib := setup(t)
+	r := &fakeRemote{}
+	r.set(asset(idA, 1))
+	adv := &fakeAdvancer{}
+	s := library.NewSyncer(testutil.NopLogger(), r, lib, root, time.Hour, adv)
+	runOnce(t, s)
+	adv.n = 0
+
+	r.set()
+	runOnce(t, s)
+	if lib.Len() != 0 {
+		t.Fatalf("library has %d photos, want none", lib.Len())
+	}
+	if adv.n != 0 {
+		t.Errorf("advancer called %d times with nothing to show, want 0", adv.n)
+	}
+}
+
 func TestSyncRejectsOversizedAsset(t *testing.T) {
 	root, lib := setup(t)
 	r := &fakeRemote{}
