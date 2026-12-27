@@ -73,14 +73,9 @@ sbom-go: ## Generate the backend CycloneDX SBOM (linked Go modules)
 	@mkdir -p tmp
 	go run github.com/CycloneDX/cyclonedx-gomod/cmd/cyclonedx-gomod@latest app -json -output tmp/sbom.backend.cyclonedx.json -main cmd/picture-frame .
 
-# Full multi-arch release locally without publishing (catches flag drift vs build-go).
-# goreleaser v2 can't skip signing on snapshot, so we sign with a throwaway key in tmp/.
-# Needs goreleaser + minisign on PATH (go install ...); CI uses goreleaser-action + real key.
-release-snapshot: ## Build a local multi-arch snapshot (no publish; throwaway-signed)
-	@command -v minisign >/dev/null 2>&1 || { echo "minisign not found: go install aead.dev/minisign/cmd/minisign"; exit 1; }
-	@mkdir -p tmp
-	@test -f tmp/minisign-snapshot.key || minisign -G -W -p tmp/minisign-snapshot.pub -s tmp/minisign-snapshot.key
-	GITHUB_REPOSITORY=$(UPDATE_REPO) MINISIGN_KEY_FILE=tmp/minisign-snapshot.key goreleaser release --snapshot --clean
+# Full multi-arch build locally (catches flag drift vs build-go). Needs goreleaser on PATH.
+release-snapshot: ## Build a local multi-arch snapshot (unsigned, not published)
+	GITHUB_REPOSITORY=$(UPDATE_REPO) goreleaser release --snapshot --clean
 
 # --- Development Targets ---
 

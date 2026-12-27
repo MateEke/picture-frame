@@ -38,15 +38,34 @@ describe('auth', () => {
 	});
 
 	describe('login', () => {
-		it('returns true when the server accepts the password', async () => {
+		it('succeeds when the server accepts the password', async () => {
 			mockApiAuthLogin.mockResolvedValue({ error: undefined });
-			expect(await login('pw')).toBe(true);
+			expect(await login('pw')).toEqual({ ok: true });
 			expect(mockApiAuthLogin).toHaveBeenCalledWith({ body: { password: 'pw' } });
 		});
 
-		it('returns false when the server rejects the password', async () => {
-			mockApiAuthLogin.mockResolvedValue({ error: { detail: 'invalid password' } });
-			expect(await login('nope')).toBe(false);
+		it('blames the password only on a 401', async () => {
+			mockApiAuthLogin.mockResolvedValue({ error: {}, response: { status: 401 } });
+			expect(await login('nope')).toEqual({
+				ok: false,
+				message: 'Incorrect password. Please try again.'
+			});
+		});
+
+		it('shows the reason the server gives for other failures', async () => {
+			mockApiAuthLogin.mockResolvedValue({
+				error: { detail: 'Blocked.' },
+				response: { status: 403 }
+			});
+			expect(await login('pw')).toEqual({ ok: false, message: 'Blocked.' });
+		});
+
+		it('falls back to a generic message when there is no reason or response', async () => {
+			mockApiAuthLogin.mockResolvedValue({ error: {}, response: undefined });
+			expect(await login('pw')).toEqual({
+				ok: false,
+				message: 'Could not sign in. Please try again.'
+			});
 		});
 	});
 
@@ -78,8 +97,11 @@ describe('auth', () => {
 			expect(mockToasterSuccess).toHaveBeenCalledWith({ title: 'Password protection disabled' });
 		});
 
-		it('maps 403 to a field message without toasting success', async () => {
-			mockApiAuthSetPassword.mockResolvedValue({ error: {}, response: { status: 403 } });
+		it('shows the reason for a 403 without toasting success', async () => {
+			mockApiAuthSetPassword.mockResolvedValue({
+				error: { detail: 'Current password is incorrect.' },
+				response: { status: 403 }
+			});
 			expect(await setPassword('wrong', 'new')).toEqual({
 				ok: false,
 				message: 'Current password is incorrect.'

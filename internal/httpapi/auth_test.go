@@ -595,3 +595,41 @@ func TestPowerRoutesAreGated(t *testing.T) {
 		}
 	}
 }
+
+func TestCrossSiteWritesRejected(t *testing.T) {
+	cases := []struct {
+		name, method, host, origin, fetchSite string
+		want                                  int
+	}{
+		{"foreign page", http.MethodPost, "192.168.1.20", "http://evil.example", "", http.StatusForbidden},
+		{"foreign page, fetch metadata", http.MethodPost, "192.168.1.20", "http://evil.example", "cross-site", http.StatusForbidden},
+		{"sandboxed page", http.MethodPost, "192.168.1.20", "null", "", http.StatusForbidden},
+		{"own page", http.MethodPost, "192.168.1.20", "http://192.168.1.20", "", http.StatusNoContent},
+		{"TLS proxy rewriting Host", http.MethodPost, "127.0.0.1", "https://frame.example", "same-origin", http.StatusNoContent},
+		{"non-browser client", http.MethodPost, "192.168.1.20", "", "", http.StatusNoContent},
+		{"foreign read", http.MethodGet, "192.168.1.20", "http://evil.example", "", http.StatusOK},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			path := "/api/screen/wake"
+			if tc.method == http.MethodGet {
+				path = "/api/auth/status"
+			}
+			req := httptest.NewRequest(tc.method, "http://"+tc.host+path, nil)
+			if tc.origin != "" {
+				req.Header.Set("Origin", tc.origin)
+			}
+			if tc.fetchSite != "" {
+				req.Header.Set("Sec-Fetch-Site", tc.fetchSite)
+			}
+			rec := httptest.NewRecorder()
+			authServer(t, "", nil).ServeHTTP(rec, req)
+			if rec.Code != tc.want {
+				t.Errorf("%s %s = %d, want %d", tc.method, path, rec.Code, tc.want)
+			}
+			if tc.want == http.StatusForbidden && !strings.Contains(rec.Body.String(), `"detail":"Blocked as a cross-site request.`) {
+				t.Errorf("body = %q, want a problem with a detail the admin UI can show", rec.Body)
+			}
+		})
+	}
+}

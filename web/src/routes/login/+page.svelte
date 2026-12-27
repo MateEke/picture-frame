@@ -6,7 +6,7 @@
 	import { login } from '#lib/auth.js';
 
 	let password = $state('');
-	let failed = $state(false);
+	let error = $state('');
 	let submitting = $state(false);
 
 	function safeNext(): string {
@@ -28,14 +28,14 @@
 		event.preventDefault();
 		if (!password || submitting) return;
 		submitting = true;
-		failed = false;
-		const ok = await login(password);
-		if (ok) {
+		error = '';
+		const result = await login(password);
+		if (result.ok) {
 			// Full navigation so every load re-runs with the new session cookie.
 			location.assign(safeNext());
 		} else {
 			submitting = false;
-			failed = true;
+			error = result.message;
 			password = '';
 		}
 	}
@@ -60,10 +60,8 @@
 			/>
 		</label>
 
-		{#if failed}
-			<p data-testid="login-error" class="text-error-500 text-sm">
-				Incorrect password. Please try again.
-			</p>
+		{#if error}
+			<p data-testid="login-error" class="text-error-500 text-sm">{error}</p>
 		{/if}
 
 		<button

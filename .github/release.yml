@@ -1,4 +1,4 @@
-# GitHub auto-generated release notes (goreleaser publishes via changelog.use: github-native).
+# GitHub auto-generated release notes (release.yml publishes with --generate-notes).
 # Categories key on PR labels; .github/workflows/pr-label.yml applies them from the
 # conventional-commit PR title (feat/perf -> enhancement, fix -> bug, docs -> documentation).
 changelog:
