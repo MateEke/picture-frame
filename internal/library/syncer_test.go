@@ -328,6 +328,33 @@ func TestSyncReplacesEditedAsset(t *testing.T) {
 	}
 }
 
+func TestSyncKeepsCurrentVersionWhenBothAreOnDisk(t *testing.T) {
+	// The file system decides which file is listed last, so each gets to be the old one.
+	for _, current := range []int64{1, 2} {
+		t.Run("current version "+strconv.FormatInt(current, 10), func(t *testing.T) {
+			root, lib := setup(t)
+			for _, n := range []string{idA + "-1.jpg", idA + "-2.jpg"} {
+				if err := os.WriteFile(filepath.Join(root.Name(), n), []byte("seed"), 0o600); err != nil {
+					t.Fatal(err)
+				}
+				lib.Add(n)
+			}
+			r := &fakeRemote{}
+			r.set(asset(idA, current))
+			s := library.NewSyncer(testutil.NopLogger(), r, lib, root, time.Hour, &fakeAdvancer{})
+			runOnce(t, s)
+
+			want := library.SyncedFilename(asset(idA, current))
+			if got := names(t, root); len(got) != 1 || got[0] != want {
+				t.Errorf("files: got %v, want [%s]", got, want)
+			}
+			if lib.Len() != 1 || !lib.Has(want) {
+				t.Errorf("library len = %d, has current = %v; want it exactly once", lib.Len(), lib.Has(want))
+			}
+		})
+	}
+}
+
 func TestSyncKeepsCacheOnListError(t *testing.T) {
 	root, lib := setup(t)
 	name := idA + "-1.jpg"
@@ -467,6 +494,25 @@ func TestSyncDoesNotAdvanceWhenLibraryWasNonEmpty(t *testing.T) {
 
 	if adv.n != 0 {
 		t.Errorf("advancer should NOT fire when library was already non-empty, got %d calls", adv.n)
+	}
+}
+
+func TestSyncNoAdvanceWhenAlbumIsEmptied(t *testing.T) {
+	root, lib := setup(t)
+	r := &fakeRemote{}
+	r.set(asset(idA, 1))
+	adv := &fakeAdvancer{}
+	s := library.NewSyncer(testutil.NopLogger(), r, lib, root, time.Hour, adv)
+	runOnce(t, s)
+	adv.n = 0
+
+	r.set()
+	runOnce(t, s)
+	if lib.Len() != 0 {
+		t.Fatalf("library has %d photos, want none", lib.Len())
+	}
+	if adv.n != 0 {
+		t.Errorf("advancer called %d times with nothing to show, want 0", adv.n)
 	}
 }
 
