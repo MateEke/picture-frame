@@ -5,6 +5,7 @@
 	import { resolve } from '$app/paths';
 	import { onMount, onDestroy } from 'svelte';
 	import { flip } from 'svelte/animate';
+	import { fromAction } from 'svelte/attachments';
 	import {
 		ImageIcon,
 		CheckIcon,
@@ -15,7 +16,12 @@
 		ChevronsUpIcon,
 		ChevronsDownIcon
 	} from '@lucide/svelte';
-	import { dndzone, SHADOW_ITEM_MARKER_PROPERTY_NAME, type DndEvent } from 'svelte-dnd-action';
+	import {
+		dndzone,
+		SHADOW_ITEM_MARKER_PROPERTY_NAME,
+		type DndEvent,
+		type DndZoneAttributes
+	} from 'svelte-dnd-action';
 	import { deleteImage, deleteImages, setImageOrder, uploadImages } from '#lib/images.js';
 	import { toaster } from '#lib/toaster.js';
 	import { bulkUploadMessage } from './uploadFeedback';
@@ -103,6 +109,11 @@
 			applyOrder(ids);
 		}
 	}
+
+	const dndEvents: DndZoneAttributes<DndItem> = {
+		onconsider: handleDnd,
+		onfinalize: handleDnd
+	};
 
 	function startArranging() {
 		arranging = true;
@@ -433,9 +444,8 @@
 			{#if arranging && arrangeItems}
 				<div
 					class="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4"
-					use:dndzone={{ items: arrangeItems, flipDurationMs: 150 }}
-					onconsider={handleDnd}
-					onfinalize={handleDnd}
+					{@attach fromAction(dndzone, () => ({ items: arrangeItems ?? [], flipDurationMs: 150 }))}
+					{...dndEvents}
 				>
 					{#each arrangeItems as item (item.id)}
 						<div animate:flip={{ duration: 150 }}>
