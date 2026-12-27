@@ -141,9 +141,7 @@ func (s *Syncer) syncOnce(ctx context.Context) {
 	}
 
 	stale := local.staleAgainst(remote)
-	// Replacements download before the old files go, so swapping out the whole
-	// album doesn't leave the slideshow with nothing to show meanwhile. Empty files
-	// go first: their replacement can have the same name.
+	// Only empty files go before the downloads, or the slideshow could run out of photos.
 	for _, file := range stale {
 		if file.empty {
 			s.removeFile(file)
@@ -199,14 +197,6 @@ type localFile struct {
 
 type localSet []localFile
 
-func (ls localSet) byID() map[string]localFile {
-	index := make(map[string]localFile, len(ls))
-	for _, f := range ls {
-		index[f.id] = f
-	}
-	return index
-}
-
 // staleAgainst returns local files whose ID is gone from remote or whose
 // version differs from the remote one.
 func (ls localSet) staleAgainst(remote []Asset) []localFile {
@@ -226,10 +216,16 @@ func (ls localSet) staleAgainst(remote []Asset) []localFile {
 // missingFrom returns remote assets that are absent locally (or stale or empty,
 // since those are replaced in the same cycle).
 func (ls localSet) missingFrom(remote []Asset) []Asset {
-	have := ls.byID()
+	// Not by ID alone: an interrupted sync can leave two versions of a photo.
+	have := make(map[Asset]bool, len(ls))
+	for _, f := range ls {
+		if !f.empty {
+			have[Asset{ID: f.id, Version: f.version}] = true
+		}
+	}
 	var out []Asset
 	for _, a := range remote {
-		if f, ok := have[a.ID]; !ok || f.version != a.Version || f.empty {
+		if !have[a] {
 			out = append(out, a)
 		}
 	}

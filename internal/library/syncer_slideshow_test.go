@@ -3,7 +3,6 @@ package library_test
 import (
 	"context"
 	"io"
-	"log/slog"
 	"slices"
 	"testing"
 	"testing/synctest"
@@ -13,6 +12,7 @@ import (
 	"github.com/MateEke/picture-frame/internal/slideplan"
 	"github.com/MateEke/picture-frame/internal/slideshow"
 	"github.com/MateEke/picture-frame/internal/state"
+	"github.com/MateEke/picture-frame/internal/testutil"
 )
 
 // slowRemote takes a while per download, as a Pi on a slow link does.
@@ -35,7 +35,7 @@ func (r *slowRemote) Fetch(ctx context.Context, id string) (io.ReadCloser, error
 func startFrame(t *testing.T, remote library.RemoteAlbum) (*library.Syncer, *library.Library, func() []string) {
 	t.Helper()
 	root, lib := setup(t)
-	log := slog.New(slog.DiscardHandler)
+	log := testutil.NopLogger()
 	bus := state.NewBus()
 	planner := slideplan.NewPlanner(slideshow.NewLibrarySource(lib),
 		func(string) (float64, bool) { return 0, false }, slideplan.Threshold{Factor: 1.5}, false)
@@ -103,7 +103,7 @@ func TestShutdownMidSyncKeepsOldPhotos(t *testing.T) {
 		remote := &slowRemote{}
 		oldPhoto := asset(idA, 1)
 		remote.set(oldPhoto)
-		syncer := library.NewSyncer(slog.New(slog.DiscardHandler), remote, lib, root, time.Hour, nil)
+		syncer := library.NewSyncer(testutil.NopLogger(), remote, lib, root, time.Hour, nil)
 		ctx, cancel := context.WithCancel(t.Context())
 		go syncer.Run(ctx)
 		synctest.Wait()
