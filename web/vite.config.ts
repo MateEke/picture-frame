@@ -17,7 +17,8 @@ const kioskCss = fileURLToPath(new URL('./src/routes/kiosk/layout.css', import.m
 const backendURL = process.env.BACKEND_URL ?? 'http://localhost:8080';
 const backendProxy = {
 	'/events': { target: backendURL, changeOrigin: true, compress: false },
-	'/api': backendURL,
+	// The shorthand would rewrite Host, and the backend rejects writes whose Origin differs from it.
+	'/api': { target: backendURL },
 	'/img': backendURL,
 	'/healthz': backendURL
 };

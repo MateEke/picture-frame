@@ -8,7 +8,7 @@ on:
       - 'v*'
 
 permissions:
-  contents: write # create the GitHub Release
+  contents: read
 
 # One release at a time; don't cancel an in-flight publish.
 concurrency:
@@ -20,13 +20,14 @@ jobs:
   gates:
     uses: ./.github/workflows/ci.yml
 
-  release:
+  # Runs npm and Go dependency code, so it gets no signing key and a read-only token.
+  build:
     needs: gates
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
         with:
-          fetch-depth: 0 # full history for the changelog + git describe
+          fetch-depth: 0 # goreleaser needs the tags
 
       - uses: actions/setup-go@v7
         with:
@@ -36,24 +37,64 @@ jobs:
         with:
           node-version-file: web/.nvmrc
 
-      # goreleaser's `signs` shells out to `minisign`; install it (version from go.mod, the
-      # same aead.dev/minisign the updater verifies with) and put it on PATH.
-      - name: Install minisign
-        run: |
-          go install aead.dev/minisign/cmd/minisign
-          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
-
-      # Write the passwordless minisign secret key (a repo secret) to a file goreleaser reads.
-      - name: Provision signing key
-        env:
-          MINISIGN_SECRET_KEY: ${{ secrets.MINISIGN_SECRET_KEY }}
-        run: |
-          printf '%s\n' "$MINISIGN_SECRET_KEY" > "$RUNNER_TEMP/minisign.key"
-          echo "MINISIGN_KEY_FILE=$RUNNER_TEMP/minisign.key" >> "$GITHUB_ENV"
-
       - uses: goreleaser/goreleaser-action@v7
         with:
           version: '~> v2'
           args: release --clean
+
+      - name: Collect release assets
+        run: |
+          mkdir release
+          cp dist/*.tar.gz dist/checksums.txt release/
+          cp web/.svelte-kit/output/client/cyclonedx/bom.json release/sbom.frontend.cyclonedx.json
+          cp tmp/sbom.backend.cyclonedx.json release/sbom.backend.cyclonedx.json
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release
+          path: release/
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # create the GitHub Release
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache: false # a cache written by the build job could carry tampered code
+
+      # Version from go.mod, the same module the updater verifies with.
+      - name: Install minisign
+        run: go install aead.dev/minisign/cmd/minisign
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: release
+          path: release
+
+      - name: Sign checksums
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          MINISIGN_SECRET_KEY: ${{ secrets.MINISIGN_SECRET_KEY }}
+        run: |
+          key="$RUNNER_TEMP/minisign.key"
+          trap 'rm -f "$key"' EXIT
+          printf '%s\n' "$MINISIGN_SECRET_KEY" > "$key"
+          "$(go env GOPATH)/bin/minisign" -S -s "$key" -m release/checksums.txt -x release/checksums.txt.minisig
+          "$(go env GOPATH)/bin/minisign" -V -p deploy/minisign.pub -m release/checksums.txt
+
+      # Hyphenated tags (vX.Y.Z-rc.N) become pre-releases, which the updater skips.
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          cp deploy/install.sh release/ # unsigned, so never taken from the build job
+          prerelease=false
+          case "$TAG" in *-*) prerelease=true ;; esac
+          gh release create "$TAG" release/* --verify-tag --title "$TAG" --generate-notes --prerelease="$prerelease"

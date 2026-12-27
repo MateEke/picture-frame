@@ -13,9 +13,15 @@ export async function loadAuthStatus(fetch: typeof globalThis.fetch): Promise<Au
 	return data ?? { required: false, authenticated: false };
 }
 
-export async function login(password: string): Promise<boolean> {
-	const { error } = await apiAuthLogin({ body: { password } });
-	return !error;
+export type AuthResult = { ok: true } | { ok: false; message: string };
+
+export async function login(password: string): Promise<AuthResult> {
+	const { error, response } = await apiAuthLogin({ body: { password } });
+	if (!error) return { ok: true };
+	if (response?.status === 401) {
+		return { ok: false, message: 'Incorrect password. Please try again.' };
+	}
+	return { ok: false, message: error.detail ?? 'Could not sign in. Please try again.' };
 }
 
 export async function logout(): Promise<void> {
@@ -36,8 +42,6 @@ export function loginRedirectTarget(
 	return `/login?next=${encodeURIComponent(pathname + search)}`;
 }
 
-export type SetPasswordResult = { ok: true } | { ok: false; message: string };
-
 function successTitle(disabling: boolean, hasCurrent: boolean): string {
 	if (disabling) return 'Password protection disabled';
 	return hasCurrent ? 'Password changed' : 'Password set';
@@ -45,18 +49,15 @@ function successTitle(disabling: boolean, hasCurrent: boolean): string {
 
 // Sets/changes/disables (empty newPassword) the admin password. Toasts success;
 // returns an inline message on failure.
-export async function setPassword(
-	current: string,
-	newPassword: string
-): Promise<SetPasswordResult> {
+export async function setPassword(current: string, newPassword: string): Promise<AuthResult> {
 	const disabling = newPassword === '';
 	const { error, response } = await apiAuthSetPassword({ body: { current, new: newPassword } });
 	if (!error) {
 		toaster.success({ title: successTitle(disabling, current !== '') });
 		return { ok: true };
 	}
-	if (response?.status === 403) {
-		return { ok: false, message: 'Current password is incorrect.' };
+	if (response?.status === 403 && error.detail) {
+		return { ok: false, message: error.detail };
 	}
 	return {
 		ok: false,

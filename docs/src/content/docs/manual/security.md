@@ -64,6 +64,8 @@ these matter more than they would on a wired desk:
   - **It must leave port 80 to the frame**, whose own screen uses it. Caddy will not start until
     you set `auto_https disable_redirects`.
 
+  A proxy without TLS must also keep the original `Host` header, or saving changes fails with a 403. In nginx, add `proxy_set_header Host $http_host;`.
+
 - **Segment the Wi-Fi.** Keep the frame on a separate or guest network, and turn on your access
   point's client isolation so other devices on the Wi-Fi cannot reach it at all. Isolation is
   what closes the sniffing gap that plain HTTP leaves open.

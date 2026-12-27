@@ -101,6 +101,21 @@ func markKioskOrigin(next http.Handler) http.Handler {
 	})
 }
 
+// rejectCrossOrigin refuses writes sent by other websites, which matters most
+// while no password is set.
+func (s *server) rejectCrossOrigin(next http.Handler) http.Handler {
+	protection := http.NewCrossOriginProtection()
+	protection.SetDenyHandler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		s.log.Warn("cross-origin request rejected",
+			"method", r.Method, "path", r.URL.Path, "origin", r.Header.Get("Origin"), "host", r.Host)
+		w.Header().Set("Content-Type", "application/problem+json")
+		w.WriteHeader(http.StatusForbidden)
+		_, _ = w.Write([]byte(`{"title":"Forbidden","status":403,"detail":"Blocked as a cross-site request. ` +
+			`If you use a reverse proxy, it must keep the original Host header."}`))
+	}))
+	return protection.Handler(next)
+}
+
 func onDeviceKiosk(ctx context.Context) bool {
 	onDevice, _ := ctx.Value(kioskOriginKey).(bool)
 	return onDevice
@@ -227,7 +242,7 @@ func (s *server) registerAuthRoutes(api huma.API) {
 
 		// bcrypt is slow; verify and hash outside the store lock.
 		if cur != "" && !s.checkPasswordGated(cur, in.Body.Current) {
-			return nil, huma.Error403Forbidden("current password is incorrect")
+			return nil, huma.Error403Forbidden("Current password is incorrect.")
 		}
 		newHash := ""
 		if in.Body.New != "" {
