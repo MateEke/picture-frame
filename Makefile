@@ -125,7 +125,7 @@ test-e2e: ## Run Playwright E2E tests (chromium; full matrix runs in CI)
 # execute it. Not part of `test`/`all`; the pre-push hook runs it diff-scoped.
 # A run fails if the score drops below the per-config break threshold.
 # Shared by the full and diff-scoped runs — tune in one place.
-GREMLINS_FLAGS := --timeout-coefficient 30 --workers 4 --exclude-files adapter -S l
+GREMLINS_FLAGS := --timeout-coefficient 30 --workers 4 --exclude-files adapter --output-statuses l
 
 mutation: embed-seed ## Run mutation testing (full; frontend + Go)
 	@echo "==> Frontend mutation testing (node 'server' + browser 'client' projects)..."

@@ -206,6 +206,28 @@ test.describe('photos', () => {
 		await expect.poll(() => photos.cardOrder()).toEqual(after);
 	});
 
+	test('reorders photos by dragging', async ({ photos, page }, testInfo) => {
+		test.skip(testInfo.project.name === 'mobile-chromium', 'mouse drag is desktop-only');
+		await photos.arrangeButton.click();
+		const before = await photos.cardOrder();
+		const from = await photos.card(before[0]).boundingBox();
+		const to = await photos.card(before[1]).boundingBox();
+		if (!from || !to) throw new Error('photo cards are not laid out');
+		await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+		await page.mouse.down();
+		await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 20 });
+		// The drop only counts once the neighbour has slid into the freed slot.
+		await expect
+			.poll(async () => (await photos.card(before[1]).boundingBox())?.x)
+			.toBeCloseTo(from.x, 0);
+		await page.mouse.up();
+		await expect.poll(() => photos.cardOrder()).toEqual([before[1], before[0], ...before.slice(2)]);
+		await photos.arrangeDone.click();
+		await page.reload();
+		await expect(photos.thumbs.first()).toBeVisible();
+		expect((await photos.cardOrder())[0]).toBe(before[1]);
+	});
+
 	test('Done commits the order to the server', async ({ photos, page }) => {
 		const commits: string[] = [];
 		page.on('request', (r) => {

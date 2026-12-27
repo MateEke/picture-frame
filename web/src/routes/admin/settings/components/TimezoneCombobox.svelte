@@ -24,7 +24,7 @@
 	searchLabel="Show time zones"
 >
 	{#snippet itemContent(item)}
-		{@const offset = item.value ? timezoneOffsetLabel(item.value) : ''}
+		{const offset = $derived(item.value ? timezoneOffsetLabel(item.value) : '')}
 		{item.label}
 		{#if offset}<span class="text-surface-500 ml-1 text-xs">({offset})</span>{/if}
 	{/snippet}
