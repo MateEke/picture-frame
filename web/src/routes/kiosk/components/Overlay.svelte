@@ -62,15 +62,20 @@
 </script>
 
 {#if showOverlay}
+	<!-- Separate layers: repainting every text shadow each minute is slow on a Pi. -->
 	<div
 		data-testid="kiosk-overlay"
-		class="pointer-events-none absolute inset-x-0 bottom-0 flex items-end justify-between bg-linear-to-b from-transparent to-black/30 px-15 pt-33 pb-12 text-kiosk-fg text-shadow-lg/30 portrait:flex-col portrait:items-start portrait:gap-12"
+		class="pointer-events-none absolute inset-x-0 bottom-0 flex items-end justify-between bg-linear-to-b from-transparent to-black/30 px-15 pt-33 pb-12 text-kiosk-fg will-change-transform text-shadow-lg/30 portrait:flex-col portrait:items-start portrait:gap-12"
 	>
 		{#if !hideClockDate}
-			<div data-testid="kiosk-clock-block" style="transform: {shift.lead}">
+			<div
+				data-testid="kiosk-clock-block"
+				class="will-change-transform"
+				style="transform: {shift.lead}"
+			>
 				<div
 					data-testid="kiosk-clock"
-					class="flex items-baseline text-[7rem] leading-none font-medium tabular-nums"
+					class="flex items-baseline text-[7rem] leading-none font-medium tabular-nums will-change-transform"
 				>
 					<span>{clock.hours}</span>
 					<span class="-mx-1 normal-nums">{clock.separator}</span>
@@ -100,7 +105,7 @@
 		{#if showReadings}
 			<div
 				data-testid="kiosk-readings"
-				class="ml-auto flex gap-9 text-right portrait:ml-0 portrait:text-left"
+				class="ml-auto flex gap-9 text-right will-change-transform portrait:ml-0 portrait:text-left"
 				style="transform: {shift.trail}"
 			>
 				{#if showOutside}
