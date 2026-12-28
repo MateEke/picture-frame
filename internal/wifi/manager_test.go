@@ -2,7 +2,9 @@ package wifi
 
 import (
 	"context"
+	"encoding/hex"
 	"errors"
+	"fmt"
 	"strings"
 	"sync"
 	"testing"
@@ -107,20 +109,29 @@ func defaultCfg() Config {
 	}
 }
 
+const activeWiFiQuery = "nmcli -t -f GENERAL.DEVICE,IP4.ADDRESS,AP.IN-USE,AP.SSID-HEX,AP.SIGNAL,AP.SECURITY device show"
+
+func activeWiFiReply(ssid string, signal int, security, ip string) string {
+	return fmt.Sprintf("GENERAL.DEVICE:wlan0\nIP4.ADDRESS[1]:%s/24\nAP[1].IN-USE:*\nAP[1].SSID-HEX:%X\nAP[1].SIGNAL:%d\nAP[1].SECURITY:%s\n",
+		ip, ssid, signal, security)
+}
+
+func setActiveWiFi(f *fakeCommander, ssid string, signal int, security, ip string) {
+	f.set(activeWiFiQuery, activeWiFiReply(ssid, signal, security, ip), nil)
+}
+
 func setupConnectedFake(f *fakeCommander, ssid string) {
 	f.set("nmcli -t -f STATE,CONNECTIVITY general status", "connected\nconnected:full", nil)
-	f.set("nmcli -t -f ACTIVE,SSID,SIGNAL,SECURITY device wifi", "yes:"+ssid+":80:WPA2", nil)
+	setActiveWiFi(f, ssid, 80, "WPA2", "192.168.1.5")
 	f.set("nmcli -t -f NAME,TYPE,STATE connection show --active", "hotspot:wifi:deactivated", nil)
-	f.set("nmcli -t -f IP4.ADDRESS device show wlan0", "IP4.ADDRESS[1]:192.168.1.5/24", nil)
 	f.set("nmcli connection show hotspot", "connection.id: hotspot", nil)
 	f.set("nmcli connection modify hotspot", "", nil)
 }
 
 func setupDisconnectedFake(f *fakeCommander) {
 	f.set("nmcli -t -f STATE,CONNECTIVITY general status", "disconnected:none", nil)
-	f.set("nmcli -t -f ACTIVE,SSID,SIGNAL,SECURITY device wifi", "", nil)
+	f.set(activeWiFiQuery, "", nil)
 	f.set("nmcli -t -f NAME,TYPE,STATE connection show --active", "", nil)
-	f.set("nmcli -t -f IP4.ADDRESS device show wlan0", "", nil)
 	f.set("nmcli connection show hotspot", "connection.id: hotspot", nil)
 	f.set("nmcli connection modify hotspot", "", nil)
 	f.set("nmcli -t -f NAME,TYPE connection show", "hotspot:802-11-wireless", nil)
@@ -460,11 +471,11 @@ func (c *forgetScenario) Output(ctx context.Context, name string, args ...string
 			return []byte("disconnected:none"), nil
 		}
 		return []byte("connected:full"), nil
-	case strings.Contains(key, "ACTIVE,SSID,SIGNAL,SECURITY device wifi"):
+	case strings.Contains(key, activeWiFiQuery):
 		if deleted {
 			return []byte(""), nil
 		}
-		return []byte("yes:Thor:80:WPA2"), nil
+		return []byte(activeWiFiReply("Thor", 80, "WPA2", "192.168.1.5")), nil
 	case strings.Contains(key, "-f NAME,TYPE connection show"):
 		if deleted {
 			return []byte("hotspot:802-11-wireless"), nil
@@ -485,7 +496,6 @@ func TestForgetActiveNetworkFastTracksAP(t *testing.T) {
 		c.set("nmcli connection modify hotspot", "", nil)
 		c.set("nmcli device wifi rescan", "", nil)
 		c.set("nmcli -t -f SSID,BSSID,MODE,CHAN,RATE,SIGNAL,BARS,SECURITY device wifi list", "", nil)
-		c.set("nmcli -t -f IP4.ADDRESS device show wlan0", "IP4.ADDRESS[1]:192.168.1.5/24", nil)
 
 		m := newTestManager(defaultCfg(), c)
 		ctx, cancel := context.WithCancel(context.Background())
@@ -660,8 +670,7 @@ func newStatefulFake() *statefulFake {
 
 func setupDisconnectedStateful(f *statefulFake) {
 	f.set("nmcli -t -f STATE,CONNECTIVITY general status", "disconnected:none", nil)
-	f.set("nmcli -t -f ACTIVE,SSID,SIGNAL,SECURITY device wifi", "", nil)
-	f.set("nmcli -t -f IP4.ADDRESS device show wlan0", "", nil)
+	f.set(activeWiFiQuery, "", nil)
 	f.set("nmcli connection show hotspot", "connection.id: hotspot", nil)
 	f.set("nmcli connection modify hotspot", "", nil)
 	f.set("nmcli -t -f NAME,TYPE connection show", "hotspot:802-11-wireless", nil)
@@ -675,8 +684,7 @@ func TestDoConnectSuccessFromConnected(t *testing.T) {
 	// doConnect called directly: no Run(), no poll interference.
 	f := newFake()
 	f.set("nmcli --wait 30 device wifi connect NewNet password secret", "", nil)
-	f.set("nmcli -t -f ACTIVE,SSID,SIGNAL,SECURITY device wifi", "yes:NewNet:80:WPA2", nil)
-	f.set("nmcli -t -f IP4.ADDRESS device show wlan0", "IP4.ADDRESS[1]:10.0.0.1/24", nil)
+	setActiveWiFi(f, "NewNet", 80, "WPA2", "10.0.0.1")
 
 	m := newTestManager(defaultCfg(), f)
 	// Seed a stale failure to prove a subsequent success clears it.
@@ -709,8 +717,7 @@ func TestDoConnectFailureRevertsToPreviousNetwork(t *testing.T) {
 	f.set("nmcli connection delete BadNet", "", nil)
 	f.set("nmcli --wait 20 device connect wlan0", "", nil)
 	f.set("nmcli -t -f STATE,CONNECTIVITY general status", "connected:full", nil)
-	f.set("nmcli -t -f ACTIVE,SSID,SIGNAL,SECURITY device wifi", "yes:HomeWiFi:80:WPA2", nil)
-	f.set("nmcli -t -f IP4.ADDRESS device show wlan0", "IP4.ADDRESS[1]:192.168.1.5/24", nil)
+	setActiveWiFi(f, "HomeWiFi", 80, "WPA2", "192.168.1.5")
 
 	m := newTestManager(defaultCfg(), f)
 	m.setState(WiFiState{Mode: ModeConnected, SSID: "HomeWiFi", IP: "192.168.1.5", APEnabled: true})
@@ -773,8 +780,7 @@ func TestDoConnectFromAPMode(t *testing.T) {
 		f := newStatefulFake()
 		setupDisconnectedStateful(f)
 		f.set("nmcli --wait 30 device wifi connect HomeNet password mypass", "", nil)
-		f.set("nmcli -t -f ACTIVE,SSID,SIGNAL,SECURITY device wifi", "yes:HomeNet:80:WPA2", nil)
-		f.set("nmcli -t -f IP4.ADDRESS device show wlan0", "IP4.ADDRESS[1]:192.168.1.10/24", nil)
+		setActiveWiFi(f.fakeCommander, "HomeNet", 80, "WPA2", "192.168.1.10")
 
 		m := newTestManager(defaultCfg(), f)
 		m.setState(WiFiState{Mode: ModeAP, SSID: "PictureFrame", APEnabled: true})
@@ -919,8 +925,7 @@ func TestOnScanTickReconnectsToKnownNetwork(t *testing.T) {
 		f.set("nmcli -g 802-11-wireless.ssid connection show netplan-wlan0-HomeWiFi", "HomeWiFi", nil)
 		f.set("nmcli --wait 30 device wifi connect HomeWiFi", "", nil)
 		f.set("nmcli -t -f STATE,CONNECTIVITY general status", "connected:full", nil)
-		f.set("nmcli -t -f ACTIVE,SSID,SIGNAL,SECURITY device wifi", "yes:HomeWiFi:80:WPA2", nil)
-		f.set("nmcli -t -f IP4.ADDRESS device show wlan0", "IP4.ADDRESS[1]:192.168.1.5/24", nil)
+		setActiveWiFi(f, "HomeWiFi", 80, "WPA2", "192.168.1.5")
 
 		m := newTestManager(defaultCfg(), f)
 		m.setState(WiFiState{Mode: ModeAP, SSID: "PictureFrame", APEnabled: true})
@@ -1124,45 +1129,95 @@ func TestConfigureClearsPasswordWhenEmptyProvided(t *testing.T) {
 	})
 }
 
-func TestQueryActiveWiFiReturnsFirstActive(t *testing.T) {
-	f := newFake()
-	f.set("nmcli -t -f ACTIVE,SSID,SIGNAL,SECURITY device wifi",
-		"no:Neighbor:60:WPA2\nyes:HomeWiFi:80:WPA2", nil)
-	f.set("nmcli -t -f IP4.ADDRESS device show wlan0", "IP4.ADDRESS[1]:192.168.1.5/24", nil)
-	f.set("nmcli -t -f DEVICE,TYPE device status", "wlan0:wifi", nil)
-
-	m := newTestManager(defaultCfg(), f)
-	link, err := m.queryActiveWiFi(context.Background())
-	if err != nil {
-		t.Fatalf("queryActiveWiFi: %v", err)
+func TestQueryActiveWiFi(t *testing.T) {
+	tests := []struct {
+		name  string
+		lines []string
+		want  activeLink
+	}{
+		{
+			name: "fields grouped by kind",
+			lines: []string{
+				"GENERAL.DEVICE:wlan0", "IP4.ADDRESS[1]:192.168.1.5/24", "IP4.ADDRESS[2]:10.0.0.9/24",
+				"AP[1].IN-USE: ", "AP[2].IN-USE:*", "AP[12].IN-USE: ",
+				"AP[1].SSID-HEX:4E65696768626F72", "AP[2].SSID-HEX:486F6D6557694669", "AP[12].SSID-HEX:4F74686572",
+				"AP[1].SIGNAL:90", "AP[2].SIGNAL:80", "AP[12].SIGNAL:10",
+				"AP[1].SECURITY:WPA3", "AP[2].SECURITY:WPA2 WPA3", "AP[12].SECURITY:",
+				"", "GENERAL.DEVICE:eth0", "IP4.ADDRESS[1]:192.168.1.42/24",
+			},
+			want: activeLink{ssid: "HomeWiFi", ip: "192.168.1.5", signal: 80, security: "WPA2 WPA3"},
+		},
+		{
+			name: "fields grouped by network",
+			lines: []string{
+				"GENERAL.DEVICE:wlan0", "IP4.ADDRESS[1]:192.168.1.5/24",
+				"AP[1].IN-USE:*", "AP[1].SSID-HEX:486F6D6557694669", "AP[1].SIGNAL:80", "AP[1].SECURITY:WPA2",
+				"AP[2].IN-USE: ", "AP[2].SSID-HEX:4E65696768626F72", "AP[2].SIGNAL:60", "AP[2].SECURITY:WPA3",
+			},
+			want: activeLink{ssid: "HomeWiFi", ip: "192.168.1.5", signal: 80, security: "WPA2"},
+		},
+		{
+			name: "link on the second adapter",
+			lines: []string{
+				"GENERAL.DEVICE:eth0", "IP4.ADDRESS[1]:192.168.1.42/24", "",
+				"GENERAL.DEVICE:wlan0", "AP[1].IN-USE: ", "AP[1].SSID-HEX:4E65696768626F72", "",
+				"GENERAL.DEVICE:wlan1", "IP4.ADDRESS[1]:10.0.0.2/24",
+				"AP[1].IN-USE:*", "AP[1].SSID-HEX:486F6D6557694669", "AP[1].SIGNAL:70", "AP[1].SECURITY:WPA2",
+			},
+			want: activeLink{ssid: "HomeWiFi", ip: "10.0.0.2", signal: 70, security: "WPA2"},
+		},
+		{
+			name:  "separators and line breaks in the name",
+			lines: []string{"GENERAL.DEVICE:wlan0", "AP[1].IN-USE:*", "AP[1].SSID-HEX:" + hex.EncodeToString([]byte("Cafe: 2\\4\n\nAP[2].IN-USE:*")), "AP[1].SIGNAL:50"},
+			want:  activeLink{ssid: "Cafe: 2\\4\n\nAP[2].IN-USE:*", signal: 50},
+		},
+		{
+			name:  "none in use",
+			lines: []string{"GENERAL.DEVICE:wlan0", "IP4.ADDRESS[1]:192.168.1.5/24", "AP[1].IN-USE: ", "AP[1].SSID-HEX:4E65696768626F72"},
+		},
+		{
+			name:  "blank name",
+			lines: []string{"GENERAL.DEVICE:wlan0", "AP[1].IN-USE:*", "AP[1].SSID-HEX:"},
+		},
 	}
-	if link.ssid != "HomeWiFi" {
-		t.Errorf("ssid: got %q, want HomeWiFi", link.ssid)
-	}
-	if link.ip != "192.168.1.5" {
-		t.Errorf("ip: got %q, want 192.168.1.5", link.ip)
-	}
-	if link.signal != 80 {
-		t.Errorf("signal: got %d, want 80", link.signal)
-	}
-	if link.security != "WPA2" {
-		t.Errorf("security: got %q, want WPA2", link.security)
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			f := newFake()
+			f.set(activeWiFiQuery, strings.Join(tt.lines, "\n")+"\n", nil)
+			got, err := newTestManager(defaultCfg(), f).queryActiveWiFi(context.Background())
+			if err != nil {
+				t.Fatalf("queryActiveWiFi: %v", err)
+			}
+			if got != tt.want {
+				t.Errorf("got %+v, want %+v", got, tt.want)
+			}
+		})
 	}
 }
 
-func TestQueryActiveWiFiReturnsEmptyWhenNoneActive(t *testing.T) {
+func TestQueryActiveWiFiError(t *testing.T) {
 	f := newFake()
-	f.set("nmcli -t -f ACTIVE,SSID,SIGNAL,SECURITY device wifi",
-		"no:HomeWiFi:80:WPA2\nno:Neighbor:60:WPA2", nil)
-	f.set("nmcli -t -f DEVICE,TYPE device status", "wlan0:wifi", nil)
-
-	m := newTestManager(defaultCfg(), f)
-	link, err := m.queryActiveWiFi(context.Background())
-	if err != nil {
-		t.Fatalf("queryActiveWiFi: %v", err)
+	f.set(activeWiFiQuery, "", errors.New("nmcli busy"))
+	if _, err := newTestManager(defaultCfg(), f).queryActiveWiFi(context.Background()); err == nil {
+		t.Error("want the nmcli error")
 	}
-	if link.ssid != "" {
-		t.Errorf("ssid: got %q, want empty", link.ssid)
+}
+
+func TestPollNeverScans(t *testing.T) {
+	for name, setup := range map[string]func(*fakeCommander){
+		"wifi":     func(f *fakeCommander) { setupConnectedFake(f, "HomeWiFi") },
+		"ethernet": setupEthernetFake,
+	} {
+		t.Run(name, func(t *testing.T) {
+			f := newFake()
+			setup(f)
+			newTestManager(defaultCfg(), f).onPoll(context.Background())
+			for _, c := range f.calls {
+				if strings.Contains(c, "device wifi") && !strings.Contains(c, "--rescan no") {
+					t.Errorf("%q makes nmcli scan when its list is older than 30s", c)
+				}
+			}
+		})
 	}
 }
 
@@ -1285,8 +1340,7 @@ func TestDoConnectHiddenCreatesHiddenProfile(t *testing.T) {
 	f := newFake()
 	f.set("nmcli connection add type wifi con-name SecretNet", "", nil)
 	f.set("nmcli --wait 30 connection up SecretNet", "", nil)
-	f.set("nmcli -t -f ACTIVE,SSID,SIGNAL,SECURITY device wifi", "yes:SecretNet:70:WPA2", nil)
-	f.set("nmcli -t -f IP4.ADDRESS device show wlan0", "IP4.ADDRESS[1]:10.0.0.2/24", nil)
+	setActiveWiFi(f, "SecretNet", 70, "WPA2", "10.0.0.2")
 
 	m := newTestManager(defaultCfg(), f)
 	m.setState(WiFiState{Mode: ModeConnected, SSID: "HomeWiFi"})
@@ -1318,8 +1372,7 @@ func TestDoConnectHiddenCreatesHiddenProfile(t *testing.T) {
 func TestDoConnectNonHiddenOmitsHiddenFlag(t *testing.T) {
 	f := newFake()
 	f.set("nmcli --wait 30 device wifi connect PlainNet password pw", "", nil)
-	f.set("nmcli -t -f ACTIVE,SSID,SIGNAL,SECURITY device wifi", "yes:PlainNet:70:WPA2", nil)
-	f.set("nmcli -t -f IP4.ADDRESS device show wlan0", "IP4.ADDRESS[1]:10.0.0.3/24", nil)
+	setActiveWiFi(f, "PlainNet", 70, "WPA2", "10.0.0.3")
 
 	m := newTestManager(defaultCfg(), f)
 	m.setState(WiFiState{Mode: ModeConnected, SSID: "HomeWiFi"})
@@ -1343,8 +1396,7 @@ func TestDoConnectPasswordDeletesStaleProfileFirst(t *testing.T) {
 	f.set("nmcli -g 802-11-wireless.hidden connection show PlainNet", "no", nil)
 	f.set("nmcli connection delete PlainNet", "", nil)
 	f.set("nmcli --wait 30 device wifi connect PlainNet password pw", "", nil)
-	f.set("nmcli -t -f ACTIVE,SSID,SIGNAL,SECURITY device wifi", "yes:PlainNet:70:WPA2", nil)
-	f.set("nmcli -t -f IP4.ADDRESS device show wlan0", "IP4.ADDRESS[1]:10.0.0.4/24", nil)
+	setActiveWiFi(f, "PlainNet", 70, "WPA2", "10.0.0.4")
 
 	m := newTestManager(defaultCfg(), f)
 	m.setState(WiFiState{Mode: ModeConnected, SSID: "HomeWiFi"})
@@ -1365,8 +1417,7 @@ func TestDoConnectPasswordDeletesRenamedProfileBySSID(t *testing.T) {
 	f.set("nmcli -g 802-11-wireless.hidden connection show preconfigured", "no", nil)
 	f.set("nmcli connection delete preconfigured", "", nil)
 	f.set("nmcli --wait 30 device wifi connect Thor password pw", "", nil)
-	f.set("nmcli -t -f ACTIVE,SSID,SIGNAL,SECURITY device wifi", "yes:Thor:70:WPA2", nil)
-	f.set("nmcli -t -f IP4.ADDRESS device show wlan0", "IP4.ADDRESS[1]:10.0.0.7/24", nil)
+	setActiveWiFi(f, "Thor", 70, "WPA2", "10.0.0.7")
 
 	m := newTestManager(defaultCfg(), f)
 	m.setState(WiFiState{Mode: ModeDisconnected})
@@ -1386,8 +1437,7 @@ func TestDoConnectNoPasswordKeepsStaleProfile(t *testing.T) {
 	// must not delete it.
 	f := newFake()
 	f.set("nmcli --wait 30 device wifi connect HomeWiFi", "", nil)
-	f.set("nmcli -t -f ACTIVE,SSID,SIGNAL,SECURITY device wifi", "yes:HomeWiFi:70:WPA2", nil)
-	f.set("nmcli -t -f IP4.ADDRESS device show wlan0", "IP4.ADDRESS[1]:10.0.0.6/24", nil)
+	setActiveWiFi(f, "HomeWiFi", 70, "WPA2", "10.0.0.6")
 
 	m := newTestManager(defaultCfg(), f)
 	m.setState(WiFiState{Mode: ModeDisconnected})
@@ -1408,8 +1458,7 @@ func TestDoConnectHiddenReconnectUsesSavedProfile(t *testing.T) {
 	f.set("nmcli -g 802-11-wireless.ssid connection show netplan-wlan0-SecretNet", "SecretNet", nil)
 	f.set("nmcli -g 802-11-wireless.hidden connection show netplan-wlan0-SecretNet", "yes", nil)
 	f.set("nmcli --wait 30 connection up netplan-wlan0-SecretNet", "", nil)
-	f.set("nmcli -t -f ACTIVE,SSID,SIGNAL,SECURITY device wifi", "yes:SecretNet:70:WPA2", nil)
-	f.set("nmcli -t -f IP4.ADDRESS device show wlan0", "IP4.ADDRESS[1]:10.0.0.5/24", nil)
+	setActiveWiFi(f, "SecretNet", 70, "WPA2", "10.0.0.5")
 
 	m := newTestManager(defaultCfg(), f)
 	m.setState(WiFiState{Mode: ModeDisconnected})
@@ -1434,8 +1483,7 @@ func TestDoConnectOpenHiddenJoinCreatesProfile(t *testing.T) {
 	f.set("nmcli -t -f NAME,TYPE connection show", "hotspot:802-11-wireless", nil) // no profile for the SSID
 	f.set("nmcli connection add type wifi con-name OpenHidden", "", nil)
 	f.set("nmcli --wait 30 connection up OpenHidden", "", nil)
-	f.set("nmcli -t -f ACTIVE,SSID,SIGNAL,SECURITY device wifi", "yes:OpenHidden:70:", nil)
-	f.set("nmcli -t -f IP4.ADDRESS device show wlan0", "IP4.ADDRESS[1]:10.0.0.8/24", nil)
+	setActiveWiFi(f, "OpenHidden", 70, "", "10.0.0.8")
 
 	m := newTestManager(defaultCfg(), f)
 	m.setState(WiFiState{Mode: ModeDisconnected})
@@ -1487,7 +1535,7 @@ func TestConfigureDisableTearsDownActiveAP(t *testing.T) {
 
 func setupEthernetFake(f *fakeCommander) {
 	f.set("nmcli -t -f STATE,CONNECTIVITY general status", "connected:full", nil)
-	f.set("nmcli -t -f ACTIVE,SSID,SIGNAL,SECURITY device wifi", "", nil)
+	f.set(activeWiFiQuery, "", nil)
 	f.set("nmcli -t -f ACTIVE device wifi", "no\nno", nil)
 	f.set("nmcli -t -f NAME,TYPE,STATE connection show --active", "hotspot:wifi:deactivated", nil)
 	f.set("nmcli connection show hotspot", "connection.id: hotspot", nil)
@@ -1582,8 +1630,7 @@ func TestDualHomedWiFiWins(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		f := newFake()
 		setupEthernetFake(f)
-		f.set("nmcli -t -f ACTIVE,SSID,SIGNAL,SECURITY device wifi", "yes:HomeWiFi:80:WPA2", nil)
-		f.set("nmcli -t -f IP4.ADDRESS device show wlan0", "IP4.ADDRESS[1]:192.168.1.5/24", nil)
+		setActiveWiFi(f, "HomeWiFi", 80, "WPA2", "192.168.1.5")
 		m := newTestManager(defaultCfg(), f)
 		ctx, cancel := context.WithCancel(context.Background())
 		defer cancel()
@@ -1604,7 +1651,7 @@ func TestConnectedHiddenSSIDNotMisclassified(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		f := newFake()
 		setupEthernetFake(f)
-		f.set("nmcli -t -f ACTIVE,SSID,SIGNAL,SECURITY device wifi", "yes::80:WPA2", nil)
+		setActiveWiFi(f, "", 80, "WPA2", "192.168.1.5")
 		f.set("nmcli -t -f ACTIVE device wifi", "yes\nno", nil)
 		m := newTestManager(defaultCfg(), f)
 		ctx, cancel := context.WithCancel(context.Background())

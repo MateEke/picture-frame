@@ -2,6 +2,7 @@ package wifi
 
 import (
 	"context"
+	"encoding/hex"
 	"fmt"
 	"strconv"
 	"strings"
@@ -57,34 +58,43 @@ func (m *Manager) wifiInterface(ctx context.Context) string {
 	return "wlan0"
 }
 
-func (m *Manager) queryActiveWiFi(ctx context.Context) (link activeLink, err error) {
-	out, err := m.nmcli.Output(ctx, "nmcli", "-t", "-f", "ACTIVE,SSID,SIGNAL,SECURITY", "device", "wifi")
+// "device show" never scans; "device wifi" does when its list is over 30s old.
+func (m *Manager) queryActiveWiFi(ctx context.Context) (activeLink, error) {
+	out, err := m.nmcli.Output(ctx, "nmcli", "-t", "-f",
+		"GENERAL.DEVICE,IP4.ADDRESS,AP.IN-USE,AP.SSID-HEX,AP.SIGNAL,AP.SECURITY", "device", "show")
 	if err != nil {
 		return activeLink{}, err
 	}
-	for line := range strings.SplitSeq(strings.TrimSpace(string(out)), "\n") {
-		fields := parseTerseFields(line)
-		if len(fields) >= 4 && fields[0] == "yes" {
-			link.ssid = fields[1]
-			link.signal, _ = strconv.Atoi(fields[2])
-			link.security = fields[3]
-			break
+	for device := range strings.SplitSeq(string(out), "\n\n") {
+		if link := parseDeviceLink(device); link.ssid != "" {
+			return link, nil
 		}
 	}
-	if link.ssid == "" {
-		return activeLink{}, nil
-	}
-	ipOut, err := m.nmcli.Output(ctx, "nmcli", "-t", "-f", "IP4.ADDRESS", "device", "show", m.wifiInterface(ctx))
-	if err == nil {
-		for line := range strings.SplitSeq(strings.TrimSpace(string(ipOut)), "\n") {
-			fields := parseTerseFields(line)
-			if len(fields) >= 2 && strings.HasPrefix(fields[0], "IP4.ADDRESS") {
-				link.ip, _, _ = strings.Cut(fields[1], "/")
-				break
-			}
+	return activeLink{}, nil
+}
+
+// SSIDs are read as hex: "device show" doesn't escape them, so a line break could forge fields.
+func parseDeviceLink(device string) activeLink {
+	fields := map[string]string{}
+	inUse := ""
+	for line := range strings.SplitSeq(device, "\n") {
+		key, value, _ := strings.Cut(line, ":")
+		fields[key] = value
+		if ap, ok := strings.CutSuffix(key, ".IN-USE"); ok && value == "*" {
+			inUse = ap
 		}
 	}
-	return link, nil
+	if inUse == "" {
+		return activeLink{}
+	}
+	ssid, _ := hex.DecodeString(fields[inUse+".SSID-HEX"])
+	signal, _ := strconv.Atoi(fields[inUse+".SIGNAL"])
+	return activeLink{
+		ssid:     string(ssid),
+		ip:       firstIP4([]byte(device)),
+		signal:   signal,
+		security: fields[inUse+".SECURITY"],
+	}
 }
 
 func (m *Manager) doScan(ctx context.Context) ([]WiFiNetwork, error) {
@@ -238,7 +248,7 @@ func (m *Manager) profileSSID(ctx context.Context, name string) string {
 
 // hasActiveWiFiStation is true if a WiFi station is active even with a blank (hidden) SSID; err means couldn't tell.
 func (m *Manager) hasActiveWiFiStation(ctx context.Context) (bool, error) {
-	out, err := m.nmcli.Output(ctx, "nmcli", "-t", "-f", "ACTIVE", "device", "wifi")
+	out, err := m.nmcli.Output(ctx, "nmcli", "-t", "-f", "ACTIVE", "device", "wifi", "list", "--rescan", "no")
 	if err != nil {
 		return false, err
 	}
