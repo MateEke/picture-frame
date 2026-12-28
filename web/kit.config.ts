@@ -10,6 +10,8 @@ export const compilerOptions: Config['compilerOptions'] = {
 export const kitConfig: Config = {
 	compilerOptions,
 	adapter: adapter({ fallback: 'index.html' }),
+	// Not the default _app: WebKit can crash on files that older versions left in its disk cache.
+	appDir: 'app',
 	version: {
 		// Baked build version (must match the Go binary's version.Version) that stamps kiosk
 		// heartbeats for the update commit gate. Set by `make build-ui`/goreleaser; "dev" otherwise.

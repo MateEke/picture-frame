@@ -175,7 +175,7 @@ func (s *server) handleServeImage(_ context.Context, input *ServeImageInput) (*h
 		Body: func(ctx huma.Context) {
 			defer f.Close()
 			r, w := humachi.Unwrap(ctx)
-			w.Header().Set("Cache-Control", "private, max-age=31536000, immutable")
+			setCacheControl(w, r, "private, max-age=31536000, immutable")
 			http.ServeContent(w, r, input.Name, info.ModTime(), f)
 		},
 	}, nil

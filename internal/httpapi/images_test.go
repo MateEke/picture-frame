@@ -594,6 +594,13 @@ func TestServeHappyPath(t *testing.T) {
 	if cc := rec.Header().Get("Cache-Control"); cc != "private, max-age=31536000, immutable" {
 		t.Errorf("Cache-Control: got %q, want private and immutable", cc)
 	}
+	req := httptest.NewRequest(http.MethodGet, "/img/"+item.Name, http.NoBody)
+	req.RemoteAddr = "127.0.0.1:5000"
+	onFrame := httptest.NewRecorder()
+	h.handler.ServeHTTP(onFrame, req)
+	if cc := onFrame.Header().Get("Cache-Control"); cc != "no-store" {
+		t.Errorf("Cache-Control on the frame: got %q, want no-store", cc)
+	}
 	if ct := rec.Header().Get("Content-Type"); ct != "image/jpeg" {
 		t.Errorf("Content-Type: got %q, want image/jpeg", ct)
 	}

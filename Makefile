@@ -37,9 +37,9 @@ build: build-ui build-go ## Build the complete production binary for the Pi Zero
 
 # //go:embed all:build needs web/build before ANY Go compile (vet, test, lint, gremlins,
 # build). On fresh checkouts seed a build-shaped skeleton — incl. a fake immutable asset
-# so httpapi's cache-header test has a target. A real build (has _app/) is left untouched.
+# so httpapi's cache-header test has a target. A real build (has app/) is left untouched.
 embed-seed:
-	@test -d $(UI_DIR)/build/_app || { mkdir -p $(UI_DIR)/build/_app/immutable && touch $(UI_DIR)/build/index.html $(UI_DIR)/build/_app/immutable/placeholder.js; }
+	@test -d $(UI_DIR)/build/app || { mkdir -p $(UI_DIR)/build/app/immutable && touch $(UI_DIR)/build/index.html $(UI_DIR)/build/app/immutable/placeholder.js; }
 
 build-ui: embed-seed ## Build the SvelteKit frontend
 	@echo "==> Building frontend (SvelteKit)..."
@@ -52,7 +52,7 @@ build-go: embed-seed ## Build the static Go backend for ARMv6
 	CGO_ENABLED=0 GOOS=linux GOARCH=arm GOARM=6 go build -trimpath -ldflags="$(LDFLAGS)" -o $(BUILD_DIR)/$(APP_NAME) $(CMD_DIR)
 	@# build-go embeds web/build as-is; if it was baked with a different version the frame will
 	@# reload-loop / roll back updates. Warn loudly — use `make build` to rebuild both in step.
-	@baked=$$(sed -n 's/.*"version":"\([^"]*\)".*/\1/p' $(UI_DIR)/build/_app/version.json 2>/dev/null); \
+	@baked=$$(sed -n 's/.*"version":"\([^"]*\)".*/\1/p' $(UI_DIR)/build/app/version.json 2>/dev/null); \
 	if [ "$$baked" != "$(VERSION)" ]; then \
 		echo "WARNING: embedded frontend ($$baked) != backend ($(VERSION)) — run 'make build VERSION=$(VERSION)' to rebuild the UI, or the frame will reload-loop."; \
 	fi

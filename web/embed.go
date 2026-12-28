@@ -10,11 +10,11 @@ import (
 var BuildFS embed.FS
 
 // BakedVersion reports the build version stamped into the embedded SvelteKit bundle
-// (kit.version.name → _app/version.json). Kiosk heartbeats carry this string and the updater
+// (kit.version.name → app/version.json). Kiosk heartbeats carry this string and the updater
 // commits only when it matches version.Version, so a build that bakes a mismatch rolls back
 // every update. Returns "" if the file is missing or unparseable.
 func BakedVersion() string {
-	data, err := fs.ReadFile(BuildFS, "build/_app/version.json")
+	data, err := fs.ReadFile(BuildFS, "build/app/version.json")
 	if err != nil {
 		return ""
 	}
