@@ -265,6 +265,15 @@ func (s *server) registerRoutes(api huma.API) {
 	s.registerAuthRoutes(api)
 }
 
+// setCacheControl keeps the frame's own browser from caching to disk: WebKit
+// before 2.54.3 can crash while reading its cache, which leaves the kiosk black.
+func setCacheControl(w http.ResponseWriter, r *http.Request, value string) {
+	if onDeviceKiosk(r.Context()) {
+		value = "no-store"
+	}
+	w.Header().Set("Cache-Control", value)
+}
+
 func newSPAHandler(log *slog.Logger) http.Handler {
 	sub, err := fs.Sub(web.BuildFS, "build")
 	if err != nil {
@@ -279,7 +288,7 @@ func newSPAHandler(log *slog.Logger) http.Handler {
 		}
 		if _, err := fs.Stat(sub, path); err != nil {
 			// The fallback serves index.html, never cacheable as the asset path.
-			w.Header().Set("Cache-Control", "no-cache")
+			setCacheControl(w, r, "no-cache")
 			r2 := r.Clone(r.Context())
 			r2.URL.Path = "/"
 			fileServer.ServeHTTP(w, r2)
@@ -287,10 +296,10 @@ func newSPAHandler(log *slog.Logger) http.Handler {
 		}
 		// embed.FS files have a zero modtime (no implicit validators), so set
 		// caching explicitly: content-hashed assets forever, the rest revalidates.
-		if strings.HasPrefix(path, "_app/immutable/") {
-			w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+		if strings.HasPrefix(path, "app/immutable/") {
+			setCacheControl(w, r, "public, max-age=31536000, immutable")
 		} else {
-			w.Header().Set("Cache-Control", "no-cache")
+			setCacheControl(w, r, "no-cache")
 		}
 		fileServer.ServeHTTP(w, r)
 	})

@@ -52,9 +52,10 @@
 	{...rest}
 	class={['flex h-full w-full gap-2 bg-black', direction, className]}
 >
+	<!-- ?slide avoids photos that older versions left in WebKit's disk cache, which can crash it. -->
 	{#each images as name, i (i)}
 		<img
-			src="/img/{name}"
+			src="/img/{name}?slide"
 			alt=""
 			decoding="async"
 			class="min-h-0 min-w-0 flex-1 object-cover"

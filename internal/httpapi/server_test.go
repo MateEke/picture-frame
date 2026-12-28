@@ -455,7 +455,7 @@ func TestSyncLibraryWithoutSyncerConflicts(t *testing.T) {
 	}
 }
 
-// Hashed /_app/immutable/ files cache hard; everything else, including the
+// Hashed /app/immutable/ files cache hard; everything else, including the
 // SPA fallback, revalidates.
 func TestSPACacheHeaders(t *testing.T) {
 	h := httpapi.NewServer(httpapi.Config{
@@ -466,7 +466,7 @@ func TestSPACacheHeaders(t *testing.T) {
 	})
 
 	var asset string
-	err := fs.WalkDir(web.BuildFS, "build/_app/immutable", func(p string, d fs.DirEntry, err error) error {
+	err := fs.WalkDir(web.BuildFS, "build/app/immutable", func(p string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
@@ -485,7 +485,7 @@ func TestSPACacheHeaders(t *testing.T) {
 		{"immutable asset", asset, "public, max-age=31536000, immutable"},
 		{"index", "/", "no-cache"},
 		{"spa fallback", "/admin/settings", "no-cache"},
-		{"stale immutable hash falls back to index", "/_app/immutable/gone.js", "no-cache"},
+		{"stale immutable hash falls back to index", "/app/immutable/gone.js", "no-cache"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -496,6 +496,14 @@ func TestSPACacheHeaders(t *testing.T) {
 			}
 			if got := rec.Header().Get("Cache-Control"); got != tc.want {
 				t.Errorf("%s: Cache-Control %q, want %q", tc.path, got, tc.want)
+			}
+
+			req := httptest.NewRequest(http.MethodGet, tc.path, http.NoBody)
+			req.RemoteAddr = "127.0.0.1:5000"
+			rec = httptest.NewRecorder()
+			h.ServeHTTP(rec, req)
+			if got := rec.Header().Get("Cache-Control"); got != "no-store" {
+				t.Errorf("%s on the frame: Cache-Control %q, want no-store", tc.path, got)
 			}
 		})
 	}

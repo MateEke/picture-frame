@@ -107,7 +107,7 @@ test.describe('kiosk margins', () => {
 			await expect
 				.poll(() => kiosk.stage.boundingBox())
 				.toEqual({ x: 560, y: 40, width: 800, height: 1000 });
-			const want = (await currentSlide(pf.baseURL)).map((name) => `/img/${name}`);
+			const want = (await currentSlide(pf.baseURL)).map((name) => `/img/${name}?slide`);
 			await expect
 				.poll(
 					() => kiosk.bottomPanes.evaluateAll((imgs) => imgs.map((img) => img.getAttribute('src'))),
